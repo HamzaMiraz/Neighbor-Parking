@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.angular/
+.tools/
+.data/
+.git/
+.vs/
+.vscode/
+.env
+**/*.user
+**/TestResults/
+tests/
+src/NeighborParking.Api/wwwroot/

@@ -1,0 +1,12 @@
+{
+  "name": "neighborparking-e2e",
+  "private": true,
+  "description": "Browser smoke test (uses an installed Chrome/Edge via playwright-core; no browser download).",
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

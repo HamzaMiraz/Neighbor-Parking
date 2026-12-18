@@ -1,0 +1,78 @@
+# ============================================================
+# NeighborParking — files that must never go to GitHub
+# ============================================================
+
+# ---- Local tool caches and data (everything stays inside this folder) ----
+.tools/
+.data/
+
+# ---- Secrets and private settings ----
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.p12
+*.crt
+appsettings.*.local.json
+appsettings.Local.json
+secrets.json
+*.secrets.*
+
+# ---- .NET build output ----
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+.vs/
+TestResults/
+*.trx
+*.coverage
+coverage/
+coveragereport/
+publish/
+artifacts/
+
+# ---- Angular / Node ----
+node_modules/
+.angular/
+src/client/dist/
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# Client build output copied into the API (rebuilt by `ng build` / Docker)
+src/NeighborParking.Api/wwwroot/*
+!src/NeighborParking.Api/wwwroot/.gitkeep
+
+# ---- Tests (browser screenshots, Playwright output) ----
+tests/e2e/*.png
+tests/e2e/screenshots/
+tests/e2e/test-results/
+playwright-report/
+
+# ---- Logs, dumps and backups ----
+*.log
+logs/
+*.sql.gz
+backup*.sql
+*.dump
+
+# ---- Editors and IDEs ----
+.idea/
+*.swp
+*~
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ---- Operating system ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Local AI-assistant settings ----
+.claude/
+CLAUDE.local.md

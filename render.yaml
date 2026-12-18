@@ -1,0 +1,32 @@
+# Render Blueprint: one free Docker web service. The database is external (Neon free tier),
+# because Render's own free PostgreSQL is deleted after 30 days. See DEPLOY.md.
+services:
+  - type: web
+    name: neighborparking
+    runtime: docker
+    plan: free
+    # Pick the region closest to your users (oregon, ohio, virginia, frankfurt, singapore).
+    # It cannot be changed later; keep the Neon database in the same part of the world.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      # Paste the Neon connection string (postgresql://…?sslmode=require) when Render asks for it.
+      - key: DATABASE_URL
+        sync: false
+      # The container listens on 8080.
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Render terminates HTTPS and forwards requests: trust its X-Forwarded-* headers.
+      - key: App__CookieSecure
+        value: "true"
+      - key: App__TrustForwardedHeaders
+        value: "true"
+      # Create/upgrade the tables on every start (safe: migrations are idempotent).
+      - key: Database__MigrateOnStartup
+        value: "true"
+      # RENDER_EXTERNAL_URL (https://<name>.onrender.com) is set by Render and is allowed automatically.

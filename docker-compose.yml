@@ -1,0 +1,41 @@
+# Local development:   docker compose up -d db                          (PostgreSQL only; run API + Angular from source)
+# Full stack locally:  docker compose --profile app up -d --build       (app on http://localhost:8080)
+name: neighborparking
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-neighborparking}
+      POSTGRES_USER: ${POSTGRES_USER:-neighborparking}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neighborparking_dev}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      # Database files are kept inside the project folder (.data/ is git-ignored).
+      - ./.data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Staging}
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-neighborparking};Username=${POSTGRES_USER:-neighborparking};Password=${POSTGRES_PASSWORD:-neighborparking_dev}
+      App__CookieSecure: ${APP_COOKIE_SECURE:-false}
+      App__AllowedOrigins__0: ${APP_PUBLIC_ORIGIN:-http://localhost:8080}
+      App__TrustForwardedHeaders: ${APP_TRUST_FORWARDED_HEADERS:-false}
+      Database__MigrateOnStartup: ${APP_MIGRATE_ON_STARTUP:-true}
+      Database__SeedDemoData: ${APP_SEED_DEMO_DATA:-false}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
