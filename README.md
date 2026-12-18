@@ -1,227 +1,182 @@
 # NeighborParking
 
-Live, shared parking maps for residential communities and offices. Members see which spots are free, check in when they park and check out when they leave, and everyone's map updates instantly. Administrators design the lot on a grid, approve members and can override check-ins.
+Real-time shared parking system for housing colonies, residential communities and offices.
 
-**Grid sizes are fully customizable.** When you create a community you pick a preset (Small 5×8, Medium 8×12, Large 14×20, Huge 24×32) or any custom size up to 50 × 50, and optionally a starting layout (Rows & aisles, Basement, Street parking). A live preview shows the result. Later, the designer can add or remove rows and columns at any edge, using the toolbar's size menu or the **+** bars beside the grid.
+**Live site: https://neighborparking.onrender.com**
 
-This is the ASP.NET Core + Angular rewrite of the earlier Go version. It keeps the same product idea, but the data model, concurrency handling, security and UI were built from scratch.
+> It runs on a free server, so if nobody has used it for a while the first load can take up to a minute. After that it's quick.
 
-| Layer | Technology |
+---
+
+## Why I built this
+
+In our colony there are more cars than parking spots, and every evening people drive in, circle around, and then knock on doors asking whose car is blocking whom. I wanted a simple board on the phone that shows which spots are free right now.
+
+So that's what this is. You make a community for your colony or office, draw the parking area once, and share the invite code. When someone parks they tap their spot, and when they leave they tap again. Everyone else sees it change on their screen right away, without refreshing.
+
+I first wrote this in Go, but that version had too many bugs (two people could end up in the same spot, for example). This is a full rewrite in ASP.NET Core and Angular.
+
+## Screenshots
+
+**Live parking map:** green spots are free, red ones are taken. Gates, roads and pillars are drawn too, so the map looks like the real place.
+
+![Live parking map](docs/screenshots/live-map.png)
+
+**Grid designer:** the admin draws the layout here. You can pick any grid size (up to 50 × 50), start from a template, and add or remove rows and columns later.
+
+![Grid designer](docs/screenshots/layout-designer.png)
+
+**Dashboard:** all your communities in one place, and where you're parked right now.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+<table>
+  <tr>
+    <td width="68%"><b>Dark mode</b><br><img src="docs/screenshots/live-map-dark.png" alt="Live map in dark mode"></td>
+    <td width="32%"><b>On a phone</b><br><img src="docs/screenshots/mobile-map.png" alt="Live map on a phone"></td>
+  </tr>
+</table>
+
+**Activity log:** who parked where and when, plus a record of every admin action.
+
+![Activity log](docs/screenshots/activity.png)
+
+## What it can do
+
+- **Communities:** create one for your colony or office. Others find it by name or invite code and ask to join. The owner or an admin approves them.
+- **Parking map:** check in and check out with one tap. "Suggest a spot" picks the free spot closest to the entrance. You can search for a spot number or a driver's name.
+- **Layout designer:** choose a grid size or type your own. Brush or box-fill spots, roads, gates, walls and pillars. Rename and drag spots around, with undo and redo. Spots that someone is parked in are locked, so the map can't change under them.
+- **Roles:** owner, admin and member. Admins can approve, remove or ban people, park a car for someone, or clear a spot.
+- **Privacy:** members only see a neighbor's name and car. Phone numbers, emails and plate numbers are visible only to admins.
+- **Live updates:** everything changes on every screen instantly. If two admins edit the layout at the same time, the second one is told instead of silently overwriting the first.
+- **Account:** edit your profile and vehicle, change your password, and see or sign out of your other devices.
+- Light and dark theme, phone-friendly, and usable with the keyboard.
+
+## Built with
+
+| Part | Technology |
 |---|---|
-| API | ASP.NET Core 10 (minimal APIs), EF Core 10, Npgsql |
-| Realtime | SignalR (WebSockets, falls back automatically) |
+| Backend | ASP.NET Core (.NET 10), Entity Framework Core |
+| Frontend | Angular 22 |
 | Database | PostgreSQL 17 |
-| Client | Angular 22 (standalone, signals, zoneless), Angular CDK |
-| Tests | xUnit v3, Testcontainers (real PostgreSQL), SignalR client, Playwright smoke test |
-| Deploy | One Docker image (the API serves the built client) + PostgreSQL |
+| Live updates | SignalR (WebSockets) |
+| Hosting | Docker on Render, database on Neon |
 
 ---
 
-## Everything stays in this folder
+## Running it on your own computer
 
-Caches, packages, tools and database files all live under this directory. Nothing is installed into your user profile:
+You need the .NET 10 SDK, Node.js 24 and Docker Desktop.
 
-| Path | Contents |
+```bash
+docker compose up -d db          # starts PostgreSQL
+bash scripts/build-client.sh     # builds the Angular app
+bash scripts/run-api.sh          # starts everything on http://localhost:5080
+```
+
+On Windows PowerShell, use `.\scripts\run-api.ps1` and so on.
+
+Everything the project downloads (NuGet packages, npm cache, the database files) stays inside this folder, under `.tools/` and `.data/`. Nothing gets installed into your user profile.
+
+Locally the app fills itself with demo data. Every demo account uses the password `DemoPass123!`:
+
+| Email | Role |
 |---|---|
-| `.tools/` | NuGet packages and HTTP cache, `dotnet` CLI home, npm cache (git-ignored) |
-| `.data/postgres/` | PostgreSQL data files from `docker compose` (git-ignored) |
-| `src/client/node_modules/`, `tests/e2e/node_modules/` | npm packages |
+| `owner@demo.local` | Owner of Lakeview Residency |
+| `admin@demo.local` | Owner of Gulshan Tower Offices |
+| `member@demo.local` | Normal member, currently parked |
+| `pending@demo.local` | Waiting for approval |
 
-`scripts/env.sh` (bash) and `scripts/env.ps1` (PowerShell) set the environment variables that send these caches into `.tools/`. Every script in `scripts/` loads them for you. If you run `dotnet`/`npm` by hand, load them first:
+(These accounts only exist on your own computer. On the live site, create your own account.)
 
-```bash
-source scripts/env.sh          # bash / Git Bash
-```
-```powershell
-. .\scripts\env.ps1            # PowerShell
-```
-
-**Machine prerequisites:** .NET SDK 10, Node.js 24 LTS (Angular 22 supports Node `^22.22 || ^24.15 || >=26`; odd-numbered releases such as 25 work but print a warning), and Docker Desktop.
-
----
-
-## Run it locally
-
-```bash
-docker compose up -d db                # 1. PostgreSQL on 127.0.0.1:5434, data in ./.data/postgres
-bash scripts/build-client.sh           # 2. build Angular into src/NeighborParking.Api/wwwroot
-bash scripts/run-api.sh                # 3. API + client on http://localhost:5080
-```
-
-In Development the API applies migrations and loads demo data on startup.
-
-To work on the UI with live reload, run `bash scripts/run-client.sh` (or `.\scripts\run-client.ps1`) as well, then open **http://localhost:4200**. The dev server proxies `/api` and `/hubs` to the API on port 5080.
-
-PowerShell equivalents: `.\scripts\run-api.ps1`, `.\scripts\run-client.ps1`, `.\scripts\test.ps1`.
-
-### Demo accounts
-
-All demo accounts use the password **`DemoPass123!`**.
-
-| Email | Lakeview Residency (`LAKE2026`) | Gulshan Tower Offices (`GULSHAN7`) |
-|---|---|---|
-| `owner@demo.local` | Owner | Admin, parked |
-| `admin@demo.local` | Admin | Owner |
-| `member@demo.local` | Member, parked | Member |
-| `member2@demo.local` | Member, parked by an admin | — |
-| `pending@demo.local` | Join request pending | — |
-
-The sign-in page lists these accounts when you open it on localhost. To reset the database, stop Postgres and delete `.data/postgres`.
-
-### Full stack in Docker
-
-```bash
-docker compose --profile app up -d --build      # http://localhost:8080
-```
-
-The `app` service reads its settings from `.env`. Copy `.env.example` to `.env` to change them.
-
----
+If you want to change the UI and see it reload instantly, also run `bash scripts/run-client.sh` and open http://localhost:4200.
 
 ## Tests
 
 ```bash
-bash scripts/test.sh            # or .\scripts\test.ps1
+bash scripts/test.sh     # 124 backend tests, about 20 seconds (Docker must be running)
+bash scripts/e2e.sh      # full walkthrough in a real Chrome browser, 18 scenarios
 ```
 
-There are **117 tests**, and they take about 20 seconds. Docker must be running, because the integration tests start their own throwaway PostgreSQL container. Your dev database is never touched. The suite covers:
+The backend tests use a real PostgreSQL in a temporary container. Some of them have 25 people race for the same spot at the same moment, to make sure only one of them gets it. The browser test clicks through the whole app like a person would, including the phone layout. Both use their own throwaway database, so your data is safe.
 
-- **Unit:** input normalization (including Bangla license plates), layout validation, password hashing, community codes, password rules.
-- **Integration:** auth and sessions, CSRF/Origin checks, membership workflow and privacy, parking, layout editing, ownership transfer, cross-community isolation, the audit log.
-- **Concurrency:** 25 members racing for one spot; one user racing for 10 spots; a check-out landing at the same moment as an admin force check-out; a layout save during a check-in.
-- **Realtime:** non-members cannot subscribe; events never leak between communities; removed members receive `ACCESS_REVOKED` and nothing after it.
+To refresh the screenshots in this README, run `node tests/e2e/screenshots.mjs` against a server with demo data.
 
-**Full browser walkthrough (18 scenarios).** It runs a real Chrome against a *throwaway* database, `neighborparking_e2e`, on port 5090. Your dev data is never touched:
+## Putting it online
 
-```bash
-bash scripts/e2e.sh                     # screenshots go to .tools/e2e-shots/
-```
+The live site runs for free on Render, with the database on Neon. Every step is written down in [DEPLOY.md](DEPLOY.md), and `render.yaml` holds the server settings. Every push to `main` redeploys the site.
 
-It covers:
-- registration and its validation errors
-- creating a community with a custom grid size and template
-- the designer: resizing at every edge, the + bars, presets, box fill, rename, drag-to-move, duplicate-name check, undo/redo, renumber, templates, publishing
-- the map: suggest a spot, find, zoom/fit, keyboard
-- discover and join, with requests appearing live for the owner
-- parking: check in/out, live updates, admin override and assign
-- the members page: privacy, promote/demote, remove (the member is kicked out live), ban and unban
-- the activity and audit log, and settings: edit, transfer ownership, archive
-- two admins editing at once (conflict detection) and profile/password/theme
-- remote sign-out, the mobile layout, and protected routes
-
-Set `CHROME_PATH` to use Edge or Chromium instead of Chrome.
-
-`tests/e2e/smoke.mjs` is a shorter check that runs against the demo data of a running server (`node smoke.mjs http://localhost:5080`). It changes data, so never point it at production.
+To run it on your own VPS instead, `docker compose --profile app up -d --build` starts the app and database together. Put Caddy or nginx in front of it for HTTPS. The settings are explained in `.env.example`.
 
 ---
 
-## Architecture
+## Notes for developers
+
+<details>
+<summary>How it keeps two people out of the same spot</summary>
+
+<br>
+
+Every change to a community (check-in, check-out, layout save, removing a member) first locks that community's row in the database. So changes inside one community happen one after another, while different communities never wait for each other. On top of that, the database itself refuses a second active parking on the same spot, or a second active parking for the same person. Even if the code had a bug, the data would stay correct.
+
+Each change also bumps a version number, which is sent with every live update. If a phone misses an update (say it lost signal for a moment), it notices the gap and reloads the map instead of showing something wrong.
+
+</details>
+
+<details>
+<summary>Security</summary>
+
+<br>
+
+- Sessions are stored on the server. The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` on the live site. You can sign out other devices from your profile.
+- Passwords are hashed with Argon2id.
+- CSRF protection uses a double-submit token plus an Origin check, also on the WebSocket connection.
+- Strict Content-Security-Policy, rate limits on sign-in and search, and people outside a community get a plain 404 for it.
+
+</details>
+
+<details>
+<summary>Project layout</summary>
+
+<br>
 
 ```
 src/
-  NeighborParking.Api/
-    Domain/            entities and enums (stored as readable text, e.g. 'OCCUPIED')
-    Data/              AppDbContext, migrations, demo seeder
-    Features/          one folder per area: Auth, Communities, Memberships, Parking, Layout
-    Realtime/          SignalR hub, connection registry, ordered event dispatcher
-    Security/          sessions, Argon2id hashing, CSRF + security headers
-    Infrastructure/    options, errors (RFC 7807), rate limiting, background jobs
-  client/src/app/
-    core/              API client, auth, realtime, UI services, models
-    features/          dashboard, discover, profile, community/{map, members, requests, designer, activity, settings}
-    shared/            icons, confirm dialog
+  NeighborParking.Api/     ASP.NET Core backend
+    Features/              Auth, Communities, Memberships, Parking, Layout
+    Realtime/              SignalR hub and live events
+    Security/              sessions, password hashing, CSRF
+    Data/                  database context, migrations, demo data
+  client/                  Angular frontend
 tests/
-  NeighborParking.Tests/   xUnit (unit + integration)
-  e2e/                     browser smoke test
+  NeighborParking.Tests/   backend unit and integration tests
+  e2e/                     browser tests and the screenshot script
+scripts/                   run, build and test helpers (bash and PowerShell)
 ```
 
-### Correctness under concurrency
+</details>
 
-The old version could double-book a spot. This version has four layers of protection:
+<details>
+<summary>Configuration</summary>
 
-1. **One lock order.** Every operation that changes a community first runs `SELECT … FOR UPDATE` on the community row, inside a transaction. Check-ins, check-outs, admin overrides, layout saves and member removals in the same community therefore run one at a time. Different communities never block each other.
-2. **Database guarantees.** Partial unique indexes allow only one active occupancy per spot and per user, one owner per community, and unique active spot names and positions. Check constraints keep a spot's status consistent with its occupant. Even a bug in the application code can't corrupt the data.
-3. **Versioned map.** Every change increments `map_version`, and each realtime event carries it. The client applies an event only if it is exactly the next version. A gap, such as after a reconnect, triggers a refetch, so the map can't drift.
-4. **Optimistic layout editing.** Saves include `layoutVersion`. If another admin published first, the save is refused with `LAYOUT_VERSION_CONFLICT` and the designer offers to reload. Occupied spots can't be moved, renamed or deleted.
+<br>
 
-Audit entries are written **in the same transaction** as the change they describe, so they can't be lost.
-
-### Realtime
-
-- **Connection:** the hub is at `/hubs/parking`. A client calls `Subscribe(communityId)` and gets back the current map version. The server checks membership on every subscribe.
-- **Events:** sent as `Event`. The types are `SLOT_OCCUPIED`, `SLOT_RELEASED`, `LAYOUT_UPDATED`, `MEMBERSHIP_UPDATED`, `COMMUNITY_UPDATED`, `ACCESS_REVOKED` and `SESSION_REVOKED`.
-- **Revoking access:** removing, banning or archiving disconnects the affected connections from the community group at once. Signing out or revoking a session closes that session's sockets.
-- **Delivery:** events are published after the transaction commits, through a single ordered queue.
-
-### Security
-
-- **Sessions:** server-side, in the `np_session` cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in production). Only a SHA-256 hash of the token is stored. Expiry slides forward with use, and `/auth/refresh` rotates the token. Users can see and revoke every signed-in device.
-- **Passwords:** Argon2id (m=19 MiB, t=2, p=1). Unknown emails take the same time to reject as wrong passwords.
-- **CSRF:** double-submit cookie (`np_xsrf` ↔ `X-XSRF-TOKEN`) plus an `Origin` check on every unsafe request and on the WebSocket handshake.
-- **Headers:** a strict Content-Security-Policy (no inline scripts), `X-Frame-Options: DENY`, `nosniff`, and HSTS outside Development.
-- **Rate limits:** per IP for authentication, per user for search, and a global token bucket. All are configurable.
-- **Privacy by role:** members see only a person's name and vehicle. Phone, email and plate are visible only to administrators and to the person themselves. Non-members get `404` for a community, so they can't even confirm it exists.
-- **Errors:** every response uses RFC 7807 problem details with a stable `code` and a `traceId`. That ID matches the `X-Request-Id` header and the server logs.
-
----
-
-## API overview (`/api/v1`)
-
-| Area | Endpoints |
+| Setting | What it does |
 |---|---|
-| Auth | `GET auth/session`, `GET auth/csrf`, `POST auth/register`, `POST auth/login`, `POST auth/refresh`, `POST auth/logout` |
-| Profile | `GET/PATCH me`, `POST me/password`, `GET me/sessions`, `DELETE me/sessions/{id}`, `POST me/sessions/revoke-others`, `GET me/occupancies` |
-| Dashboard | `GET dashboard`, `GET memberships/requests/mine`, `GET communities/search?q=` |
-| Communities | `POST communities`, `GET/PATCH communities/{id}`, `POST communities/{id}/archive` |
-| Membership | `POST/DELETE …/join-requests[/mine]`, `GET …/join-requests`, `POST …/join-requests/{mid}/approve\|reject`, `GET …/members?status=`, `POST …/members/{mid}/remove\|ban\|unban`, `PATCH …/members/{mid}/role`, `POST …/ownership/transfer`, `POST …/leave` |
-| Parking | `GET …/map`, `GET …/slots/{sid}`, `POST …/slots/{sid}/check-in\|check-out\|force-check-in\|force-check-out`, `GET …/occupancies/active`, `GET …/occupancies/history`, `GET …/audit` |
-| Layout | `GET/PUT …/layout` |
-| Health | `GET /health/live`, `GET /health/ready` (checks the database) |
+| `DATABASE_URL` or `ConnectionStrings__Default` | Where the PostgreSQL database is |
+| `APP_PUBLIC_URL` | The site's public address, if you use your own domain |
+| `App__CookieSecure` | Must be `true` on a live (HTTPS) site |
+| `App__TrustForwardedHeaders` | `true` when running behind a proxy like Render, Caddy or nginx |
+| `Database__MigrateOnStartup` | Create or upgrade the tables when the app starts |
+| `RateLimits__AuthPerMinute` | How many sign-in attempts are allowed per minute (default 10) |
 
-In Development, the OpenAPI document is served at `/openapi/v1.json`.
+</details>
 
----
+<details>
+<summary>API</summary>
 
-## Configuration
+<br>
 
-Settings use standard ASP.NET Core configuration. In environment variables, `__` separates sections.
+The API lives under `/api/v1`: auth, profile, communities, memberships, parking and layout. Live updates come through the SignalR hub at `/hubs/parking`. Health checks are at `/health/live` and `/health/ready`. When running locally, the full OpenAPI description is at `/openapi/v1.json`.
 
-| Setting | Default | Purpose |
-|---|---|---|
-| `ConnectionStrings__Default` | — (required) | PostgreSQL connection string |
-| `DATABASE_URL` | — | Alternative to the above: a `postgresql://user:pass@host/db?sslmode=require` URI, as hosting platforms provide |
-| `APP_PUBLIC_URL` / `RENDER_EXTERNAL_URL` | — | The public URL. It is added to the allowed origins automatically |
-| `App__AllowedOrigins__0`, `__1`, … | — | Exact public origins, e.g. `https://parking.example.com` |
-| `App__CookieSecure` | `true` | Must be `true` in Production; the app refuses to start otherwise |
-| `App__SessionLifetimeDays` | `14` | Sliding session lifetime |
-| `App__TrustForwardedHeaders` | `false` | Honor `X-Forwarded-For/Proto` from a reverse proxy |
-| `App__KnownProxies__0` | private ranges | Proxy IPs to trust when the above is on |
-| `Database__MigrateOnStartup` | `false` | Apply EF Core migrations at startup |
-| `Database__SeedDemoData` | `false` | Load the demo communities (development only) |
-| `RateLimits__AuthPerMinute` / `SearchPerMinute` / `GeneralPerMinute` | `10` / `40` / `600` | Request limits |
-
-One-off commands: `dotnet NeighborParking.Api.dll migrate` applies migrations and exits. `… seed` also loads demo data, and it refuses to touch a Production database unless you add `--allow-production`.
-
----
-
-## Free hosting (Render + Neon)
-
-To put the app online for free with an `https://….onrender.com` address, follow **[DEPLOY.md](DEPLOY.md)**. The service is described in `render.yaml`.
-
-## Deploying to your own server
-
-1. Install Docker on a Linux VPS. Copy this folder to the server, or clone it once it's in git.
-2. `cp .env.example .env` and set a strong `POSTGRES_PASSWORD`, your `APP_PUBLIC_ORIGIN`, `APP_ENVIRONMENT=Production`, `APP_COOKIE_SECURE=true` and `APP_TRUST_FORWARDED_HEADERS=true`.
-3. `docker compose --profile app up -d --build`. The app listens on `127.0.0.1:8080` and applies migrations on start.
-4. Put an HTTPS reverse proxy in front of it. With Caddy, which gets certificates automatically:
-   ```
-   parking.example.com {
-       reverse_proxy 127.0.0.1:8080
-   }
-   ```
-   With nginx, also pass the WebSocket upgrade headers (`Upgrade`, `Connection`) for `/hubs/`, plus `X-Forwarded-For` and `X-Forwarded-Proto`.
-5. Back up the database regularly, e.g. a daily `docker compose exec db pg_dump -U neighborparking neighborparking | gzip > backup.sql.gz`.
-
-The image runs as a non-root user, has a built-in health check, and logs JSON to stdout.
-
-**Scaling beyond one server:** SignalR groups live in memory, so a single app instance is assumed. To run several instances behind a load balancer, add the SignalR Redis backplane (or Azure SignalR Service) and enable sticky sessions.
+</details>

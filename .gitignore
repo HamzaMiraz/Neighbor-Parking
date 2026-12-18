@@ -7,6 +7,8 @@
 .data/
 
 # ---- Secrets and private settings ----
+Importent_notes_private.txt
+*_private.txt
 .env
 .env.*
 !.env.example
@@ -73,6 +75,3 @@ backup*.sql
 Thumbs.db
 desktop.ini
 
-# ---- Local AI-assistant settings ----
-.claude/
-CLAUDE.local.md
