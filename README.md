@@ -4,44 +4,44 @@ Real-time shared parking system for housing colonies, residential communities an
 
 **Live site: https://neighborparking.onrender.com**
 
-> It runs on a free server, so if nobody has used it for a while the first load can take up to a minute. After that it's quick.
+> The site is hosted on a free server. After a period of inactivity, the first load can take up to a minute; subsequent requests are fast.
 
 ---
 
-## Why I built this
+## Background
 
-In our colony there are more cars than parking spots, and every evening people drive in, circle around, and then knock on doors asking whose car is blocking whom. I wanted a simple board on the phone that shows which spots are free right now.
+In many housing colonies there are more cars than parking spots. Residents arriving in the evening often drive around looking for a space, and drivers end up knocking on doors to find out whose car is blocking theirs.
 
-So that's what this is. You make a community for your colony or office, draw the parking area once, and share the invite code. When someone parks they tap their spot, and when they leave they tap again. Everyone else sees it change on their screen right away, without refreshing.
+A second problem is visibility. The spots near the entrance fill up first, and once they do, the whole area appears full from outside. Free spots further inside go unnoticed, and drivers park on the road instead. NeighborParking shows the exact location of every free spot before the driver even enters.
 
-I first wrote this in Go, but that version had too many bugs (two people could end up in the same spot, for example). This is a full rewrite in ASP.NET Core and Angular.
+Each colony or office creates a community, draws its parking layout once and shares an invite code. Members tap a spot when they park and tap again when they leave. The change appears on every other member's screen immediately, without a page refresh.
 
 ## Screenshots
 
-**Live parking map:** green spots are free. Taken spots show what's parked there: car, motorcycle, bicycle, CNG and so on.
+**Live parking map:** free spots are shown in green. Occupied spots show an icon for the vehicle parked there: car, motorcycle, bicycle, CNG and others.
 
 ![Live parking map](docs/screenshots/live-map.png)
 
-**Find a community:** open ones let you in straight away, others need an admin's approval.
+**Find a community:** open communities allow instant joining; others require approval from an administrator.
 
 ![Find a community](docs/screenshots/find-community.png)
 
-**Grid designer:** the admin draws the layout once: spots, roads, gates and pillars, any size up to 50 × 50.
+**Grid designer:** administrators draw the parking layout (spots, roads, gates and pillars) on a grid of up to 50 × 50.
 
 ![Grid designer](docs/screenshots/layout-designer.png)
 
-## What it can do
+## Features
 
-- **Communities:** create one for your colony or office. Others find it by name or invite code and ask to join. The owner or an admin approves them.
-- **Open communities:** for places like a free public lot, the owner can make the community open. Anyone who finds it joins straight away, no approval needed.
-- **Find a community:** the page shows up to 10 random communities, open ones and ones that need approval, so there's always something to look at. A few sample communities with made-up residents are created on first start, so the app never looks empty.
-- **Parking map:** taken spots show an icon for the kind of vehicle parked there (car, SUV, microbus, motorcycle, bicycle, CNG or pickup). Check in and check out with one tap. "Suggest a spot" picks the free spot closest to the entrance. You can search for a spot number or a driver's name.
-- **Layout designer:** choose a grid size or type your own. Brush or box-fill spots, roads, gates, walls and pillars. Rename and drag spots around, with undo and redo. Spots that someone is parked in are locked, so the map can't change under them.
-- **Roles:** owner, admin and member. Admins can approve, remove or ban people, park a car for someone, or clear a spot.
-- **Privacy:** members only see a neighbor's name and car. Phone numbers, emails and plate numbers are visible only to admins.
-- **Live updates:** everything changes on every screen instantly. If two admins edit the layout at the same time, the second one is told instead of silently overwriting the first.
-- **Account:** edit your profile and vehicle, change your password, and see or sign out of your other devices.
-- Light and dark theme, phone-friendly, and usable with the keyboard.
+- **Communities:** created for a colony, housing society or office. Others find a community by name or invite code and request to join; the owner or an administrator approves each request.
+- **Open communities:** for places such as free public lots, the owner can make a community open. Anyone can then join instantly without approval.
+- **Discovery:** the Find a community page lists up to 10 random communities, both open and approval-based. Sample communities with fictional residents are created on first start so that new visitors see a working system.
+- **Parking map:** occupied spots show the vehicle type (car, SUV, microbus, motorcycle, bicycle, CNG or pickup). Check-in and check-out take one tap. "Suggest a spot" selects the free spot closest to the entrance, and spots can be searched by number or driver name.
+- **Layout designer:** preset or custom grid sizes, brush and box-fill tools for spots, roads, gates, walls and pillars, renaming, drag-and-drop, and undo/redo. Occupied spots are locked so the layout cannot change underneath a parked vehicle.
+- **Roles:** owner, administrator and member. Administrators can approve, remove or ban members, check in on behalf of a member, or release a spot.
+- **Privacy:** members see only a neighbor's name and vehicle. Phone numbers, email addresses and license plates are visible to administrators only.
+- **Live updates:** every change appears on all connected screens instantly. Concurrent layout edits by two administrators are detected, so neither silently overwrites the other.
+- **Account:** profile and vehicle details, password changes, and a list of active sessions that can be signed out remotely.
+- Light and dark themes, a mobile-friendly layout and full keyboard support.
 
 ## Built with
 
@@ -55,9 +55,9 @@ I first wrote this in Go, but that version had too many bugs (two people could e
 
 ---
 
-## Running it on your own computer
+## Running locally
 
-You need the .NET 10 SDK, Node.js 24 and Docker Desktop.
+Requirements: .NET 10 SDK, Node.js 24 and Docker Desktop.
 
 ```bash
 docker compose up -d db          # starts PostgreSQL
@@ -65,11 +65,11 @@ bash scripts/build-client.sh     # builds the Angular app
 bash scripts/run-api.sh          # starts everything on http://localhost:5080
 ```
 
-On Windows PowerShell, use `.\scripts\run-api.ps1` and so on.
+On Windows PowerShell, use the matching `.ps1` scripts, for example `.\scripts\run-api.ps1`.
 
-Everything the project downloads (NuGet packages, npm cache, the database files) stays inside this folder, under `.tools/` and `.data/`. Nothing gets installed into your user profile.
+All downloaded dependencies (NuGet packages, npm cache and database files) are kept inside the project folder under `.tools/` and `.data/`. Nothing is installed into the user profile.
 
-Locally the app fills itself with demo data. Every demo account uses the password `DemoPass123!`:
+In local development the database is filled with demo data. All demo accounts use the password `DemoPass123!`:
 
 | Email | Role |
 |---|---|
@@ -78,39 +78,39 @@ Locally the app fills itself with demo data. Every demo account uses the passwor
 | `member@demo.local` | Normal member, currently parked |
 | `pending@demo.local` | Waiting for approval |
 
-(These accounts only exist on your own computer. On the live site, create your own account.)
+These accounts exist only in local development. The live site requires a new account.
 
-If you want to change the UI and see it reload instantly, also run `bash scripts/run-client.sh` and open http://localhost:4200.
+For frontend development with instant reload, also run `bash scripts/run-client.sh` and open http://localhost:4200.
 
 ## Tests
 
 ```bash
-bash scripts/test.sh     # 124 backend tests, about 20 seconds (Docker must be running)
+bash scripts/test.sh     # 130 backend tests, about 20 seconds (Docker must be running)
 bash scripts/e2e.sh      # full walkthrough in a real Chrome browser, 18 scenarios
 ```
 
-The backend tests use a real PostgreSQL in a temporary container. Some of them have 25 people race for the same spot at the same moment, to make sure only one of them gets it. The browser test clicks through the whole app like a person would, including the phone layout. Both use their own throwaway database, so your data is safe.
+The backend tests run against a real PostgreSQL instance in a temporary container. Some tests have 25 users compete for the same spot at the same moment to confirm that only one succeeds. The browser test walks through the entire application, including the mobile layout. Both suites use a separate throwaway database, so development data is never affected.
 
 To refresh the screenshots in this README, start `bash scripts/e2e-server.sh` on a fresh database and run `node tests/e2e/screenshots.mjs` from `tests/e2e`.
 
-## Putting it online
+## Deployment
 
-The live site runs for free on Render, with the database on Neon. Every step is written down in [DEPLOY.md](DEPLOY.md), and `render.yaml` holds the server settings. Every push to `main` redeploys the site.
+The live site runs on Render's free tier, with the database hosted on Neon. The full procedure is documented in [DEPLOY.md](DEPLOY.md), and `render.yaml` contains the service configuration. Every push to `main` triggers a redeploy.
 
-To run it on your own VPS instead, `docker compose --profile app up -d --build` starts the app and database together. Put Caddy or nginx in front of it for HTTPS. The settings are explained in `.env.example`.
+For self-hosting on a VPS, `docker compose --profile app up -d --build` starts the application and database together, with Caddy or nginx in front for HTTPS. Settings are described in `.env.example`.
 
 ---
 
 ## Notes for developers
 
 <details>
-<summary>How it keeps two people out of the same spot</summary>
+<summary>Preventing double booking</summary>
 
 <br>
 
-Every change to a community (check-in, check-out, layout save, removing a member) first locks that community's row in the database. So changes inside one community happen one after another, while different communities never wait for each other. On top of that, the database itself refuses a second active parking on the same spot, or a second active parking for the same person. Even if the code had a bug, the data would stay correct.
+Every change to a community (check-in, check-out, layout save, member removal) first locks that community's row in the database. Changes within one community are therefore applied one at a time, while different communities never wait for each other. In addition, database constraints reject a second active parking on the same spot or a second active parking for the same person, so the data stays consistent even if application code fails.
 
-Each change also bumps a version number, which is sent with every live update. If a phone misses an update (say it lost signal for a moment), it notices the gap and reloads the map instead of showing something wrong.
+Each change also increments a version number that is sent with every live update. A client that misses an update, for example after a brief loss of signal, detects the gap and reloads the map instead of showing stale data.
 
 </details>
 
@@ -119,10 +119,10 @@ Each change also bumps a version number, which is sent with every live update. I
 
 <br>
 
-- Sessions are stored on the server. The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` on the live site. You can sign out other devices from your profile.
+- Sessions are stored on the server. The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` on the live site. Other devices can be signed out from the profile page.
 - Passwords are hashed with Argon2id.
 - CSRF protection uses a double-submit token plus an Origin check, also on the WebSocket connection.
-- Strict Content-Security-Policy, rate limits on sign-in and search, and people outside a community get a plain 404 for it.
+- Strict Content-Security-Policy, rate limits on sign-in and search, and non-members receive a plain 404 for a community.
 
 </details>
 
@@ -155,7 +155,7 @@ scripts/                   run, build and test helpers (bash and PowerShell)
 | Setting | What it does |
 |---|---|
 | `DATABASE_URL` or `ConnectionStrings__Default` | Where the PostgreSQL database is |
-| `APP_PUBLIC_URL` | The site's public address, if you use your own domain |
+| `APP_PUBLIC_URL` | Public address of the site when a custom domain is used |
 | `App__CookieSecure` | Must be `true` on a live (HTTPS) site |
 | `App__TrustForwardedHeaders` | `true` when running behind a proxy like Render, Caddy or nginx |
 | `Database__MigrateOnStartup` | Create or upgrade the tables when the app starts |
@@ -168,6 +168,6 @@ scripts/                   run, build and test helpers (bash and PowerShell)
 
 <br>
 
-The API lives under `/api/v1`: auth, profile, communities, memberships, parking and layout. Live updates come through the SignalR hub at `/hubs/parking`. Health checks are at `/health/live` and `/health/ready`. When running locally, the full OpenAPI description is at `/openapi/v1.json`.
+The API lives under `/api/v1`: auth, profile, communities, memberships, parking and layout. Live updates come through the SignalR hub at `/hubs/parking`. Health checks are at `/health/live` and `/health/ready`. In local development, the full OpenAPI description is available at `/openapi/v1.json`.
 
 </details>
