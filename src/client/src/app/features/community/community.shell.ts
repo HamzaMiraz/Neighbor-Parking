@@ -37,6 +37,8 @@ import { CommunityStore } from './community.store';
             <div class="title">
               @if (store.detail(); as d) {
                 <span class="badge" [class.owner]="d.role === 'OWNER'" [class.admin]="d.role === 'ADMIN'">{{ d.role }}</span>
+                @if (d.joinPolicy === 'OPEN') { <span class="badge ok">Open community</span> }
+                @if (d.isSample) { <span class="badge warn" title="Sample community with fictional residents">Sample</span> }
                 <h1>{{ d.name }}</h1>
                 <p class="muted sub">
                   @if (d.address) { <span><np-icon name="pin" [size]="14" /> {{ d.address }}</span> }

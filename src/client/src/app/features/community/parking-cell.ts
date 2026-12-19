@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Cell, CellType } from '../../core/models';
+import { Cell, CellType, vehicleIcon, vehicleTypeLabel } from '../../core/models';
 import { Icon } from '../../shared/icon';
 
 export const CELL_META: Record<CellType, { label: string; icon: string | null }> = {
@@ -20,22 +20,29 @@ export const CELL_META: Record<CellType, { label: string; icon: string | null }>
   imports: [Icon],
   host: { style: 'display: contents' },
   template: `
-    @if (icon(); as i) { <np-icon class="pcell-icon" [name]="i" /> }
-    @if (text()) { <span class="pcell-label">{{ text() }}</span> }
-    @if (cell().type === 'PARKING' && showStatus()) {
-      <span class="pcell-status">{{ cell().status === 'OCCUPIED' ? 'Taken' : 'Free' }}</span>
+    @if (occupied()) {
+      <np-icon class="pcell-icon pcell-vehicle" [name]="icon()!" [stroke]="1.7" [attr.title]="vehicleLabel()" />
+      @if (text()) { <span class="pcell-label">{{ text() }}</span> }
+    } @else {
+      @if (icon(); as i) { <np-icon class="pcell-icon" [name]="i" /> }
+      @if (text()) { <span class="pcell-label">{{ text() }}</span> }
+      @if (cell().type === 'PARKING' && showStatus()) { <span class="pcell-status">Free</span> }
     }
   `,
   styles: `
+    :host ::ng-deep .pcell-vehicle { width: calc(var(--cell) * .46); height: calc(var(--cell) * .46); opacity: 1; }
+    :host ::ng-deep .pcell-vehicle svg { width: 100%; height: 100%; }
     :host ::ng-deep .pcell-status { font-size: .78em; font-weight: 700; opacity: .8; text-transform: uppercase; letter-spacing: .04em; }
   `,
 })
 export class CellContent {
   readonly cell = input.required<Cell>();
   readonly showStatus = input(true);
+  protected readonly occupied = computed(() => this.cell().type === 'PARKING' && this.cell().status === 'OCCUPIED');
+  protected readonly vehicleLabel = computed(() => vehicleTypeLabel(this.cell().occupant?.vehicleType));
   protected readonly icon = computed(() => {
     const c = this.cell();
-    if (c.type === 'PARKING') return c.status === 'OCCUPIED' ? 'car' : null;
+    if (c.type === 'PARKING') return c.status === 'OCCUPIED' ? vehicleIcon(c.occupant?.vehicleType) : null;
     return CELL_META[c.type].icon;
   });
   protected readonly text = computed(() => {
@@ -49,7 +56,8 @@ export class CellContent {
 export function describeCell(c: Cell): string {
   if (c.type === 'PARKING') {
     if (c.status === 'OCCUPIED') {
-      return `Spot ${c.label}, occupied${c.occupant ? ` by ${c.occupant.isMe ? 'you' : c.occupant.fullName}` : ''}`;
+      const o = c.occupant;
+      return `Spot ${c.label}, occupied${o ? ` by ${o.isMe ? 'you' : o.fullName} (${vehicleTypeLabel(o.vehicleType).toLowerCase()})` : ''}`;
     }
     return `Spot ${c.label}, available`;
   }

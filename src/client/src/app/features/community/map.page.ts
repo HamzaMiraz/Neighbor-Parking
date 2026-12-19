@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
-import { Cell, Member, SlotDetail } from '../../core/models';
+import { Cell, Member, SlotDetail, vehicleIcon, vehicleTypeLabel } from '../../core/models';
 import { Clock, Dialogs, Toasts, formatDateTime, formatDuration, initials } from '../../core/ui';
 import { Auth } from '../../core/auth';
 import { Confirm } from '../../shared/dialogs';
@@ -23,7 +23,7 @@ const ZOOM_KEY = 'np-map-zoom';
           <div class="toolbar">
             <div class="legend" aria-hidden="true">
               <span><i class="l-av"></i>Available</span>
-              <span><i class="l-oc"></i>Occupied</span>
+              <span><i class="l-oc"></i>Occupied (icon = vehicle type)</span>
               <span><i class="l-road"></i>Road</span>
               <span><i class="l-struct"></i>Structure</span>
               <span><i class="l-gate"></i>Gate</span>
@@ -98,7 +98,7 @@ const ZOOM_KEY = 'np-map-zoom';
                   <span class="avatar">{{ initials(o.fullName) }}</span>
                   <div>
                     <strong>{{ o.isMe ? 'You' : o.fullName }}</strong>
-                    <small>{{ o.vehicleName }}</small>
+                    <small class="vehicle-line"><np-icon [name]="vehicleIcon(o.vehicleType)" [size]="15" /> {{ vehicleTypeLabel(o.vehicleType) }} · {{ o.vehicleName }}</small>
                   </div>
                 </div>
                 <dl class="kv">
@@ -171,6 +171,7 @@ const ZOOM_KEY = 'np-map-zoom';
     }
   `,
   styles: `
+    .vehicle-line { display: inline-flex; align-items: center; gap: .3rem; }
     .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.25rem; align-items: start; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: .9rem; }
     .grid-stage { max-height: calc(100vh - 260px); }
@@ -209,6 +210,8 @@ const ZOOM_KEY = 'np-map-zoom';
   `,
 })
 export class MapPage {
+  protected readonly vehicleIcon = vehicleIcon;
+  protected readonly vehicleTypeLabel = vehicleTypeLabel;
   protected readonly store = inject(CommunityStore);
   private readonly api = inject(Api);
   private readonly auth = inject(Auth);

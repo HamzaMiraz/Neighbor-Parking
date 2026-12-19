@@ -17,6 +17,12 @@ public enum CheckInType { Self, AdminForce }
 
 public enum CheckoutType { Self, AdminForce, MemberRemoval, CommunityArchived }
 
+/// <summary>What a member drives; shown as an icon on the live map. CNG = auto-rickshaw.</summary>
+public enum VehicleType { Car, Suv, Microbus, Motorcycle, Bicycle, Cng, Truck }
+
+/// <summary>Open communities let anyone join instantly; the others need an administrator's approval.</summary>
+public enum JoinPolicy { Approval, Open }
+
 public static class RoleRules
 {
     public static bool IsAdmin(this MembershipRole role) => role is MembershipRole.Owner or MembershipRole.Admin;

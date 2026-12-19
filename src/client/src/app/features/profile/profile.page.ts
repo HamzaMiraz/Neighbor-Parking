@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { Api, ApiError } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { SessionInfo } from '../../core/models';
+import { SessionInfo, VEHICLE_TYPES, VehicleType } from '../../core/models';
 import { Clock, Theme, ThemePreference, Toasts, formatDateTime, formatRelative, initials } from '../../core/ui';
 import { Confirm } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -44,7 +44,14 @@ function deviceName(ua?: string): string {
               @if (errors()['phone']; as e) { <span class="error">{{ e }}</span> }
             </div>
             <div class="field">
-              <label for="p-vehicle">Vehicle</label>
+              <label for="p-vtype">Vehicle type</label>
+              <select id="p-vtype" name="vehicleType" class="select" [(ngModel)]="form.vehicleType">
+                @for (v of vehicleTypes; track v.value) { <option [value]="v.value">{{ v.label }}</option> }
+              </select>
+              @if (errors()['vehicleType']; as e) { <span class="error">{{ e }}</span> }
+            </div>
+            <div class="field">
+              <label for="p-vehicle">Vehicle model</label>
               <input id="p-vehicle" name="vehicleName" class="input" maxlength="80" placeholder="e.g. White Toyota Axio" [(ngModel)]="form.vehicleName" [class.invalid]="!!errors()['vehicleName']" />
               @if (errors()['vehicleName']; as e) { <span class="error">{{ e }}</span> }
             </div>
@@ -158,7 +165,8 @@ export class ProfilePage {
     { value: 'system', label: 'System', icon: 'monitor' },
   ];
 
-  protected form = { fullName: '', phone: '', vehicleName: '', licensePlate: '' };
+  protected form = { fullName: '', phone: '', vehicleName: '', licensePlate: '', vehicleType: 'CAR' as VehicleType };
+  protected readonly vehicleTypes = VEHICLE_TYPES;
   protected pw = { current: '', next: '', signOutOthers: true };
   protected readonly errors = signal<Record<string, string>>({});
   protected readonly pwErrors = signal<Record<string, string>>({});
@@ -169,7 +177,7 @@ export class ProfilePage {
 
   constructor() {
     const u = this.auth.user();
-    if (u) this.form = { fullName: u.fullName, phone: u.phone, vehicleName: u.vehicleName, licensePlate: u.licensePlate };
+    if (u) this.form = { fullName: u.fullName, phone: u.phone, vehicleName: u.vehicleName, licensePlate: u.licensePlate, vehicleType: u.vehicleType ?? 'CAR' };
     void this.loadSessions();
   }
 
@@ -189,7 +197,7 @@ export class ProfilePage {
     try {
       const { user } = await this.api.updateProfile({ ...this.form });
       this.auth.user.set(user);
-      this.form = { fullName: user.fullName, phone: user.phone, vehicleName: user.vehicleName, licensePlate: user.licensePlate };
+      this.form = { fullName: user.fullName, phone: user.phone, vehicleName: user.vehicleName, licensePlate: user.licensePlate, vehicleType: user.vehicleType ?? 'CAR' };
       this.errors.set({});
       this.toasts.success('Profile saved.');
     } catch (e) {

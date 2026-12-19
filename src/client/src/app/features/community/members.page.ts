@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, ApiError } from '../../core/api';
-import { Member, Role } from '../../core/models';
+import { Member, Role, vehicleIcon } from '../../core/models';
 import { Clock, Toasts, formatDateTime, formatDuration, initials } from '../../core/ui';
 import { Confirm } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -55,7 +55,7 @@ type Tab = 'APPROVED' | 'BANNED' | 'REMOVED';
                   </span>
                 }
               </div>
-              <small class="muted">{{ m.vehicleName }}@if (m.licensePlate) { · <span class="mono">{{ m.licensePlate }}</span> }</small>
+              <small class="muted"><np-icon [name]="vehicleIcon(m.vehicleType)" [size]="13" /> {{ m.vehicleName }}@if (m.licensePlate) { · <span class="mono">{{ m.licensePlate }}</span> }</small>
               @if (m.email || m.phone) {
                 <small class="contact">
                   @if (m.phone) { <a [href]="'tel:' + m.phone">{{ m.phone }}</a> }
@@ -135,6 +135,7 @@ type Tab = 'APPROVED' | 'BANNED' | 'REMOVED';
   host: { '(document:click)': 'onDocumentClick($event)' },
 })
 export class MembersPage {
+  protected readonly vehicleIcon = vehicleIcon;
   protected readonly store = inject(CommunityStore);
   private readonly api = inject(Api);
   private readonly toasts = inject(Toasts);

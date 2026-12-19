@@ -18,7 +18,8 @@ public sealed record ForceCheckInRequest(Guid UserId);
 /// </summary>
 public sealed record OccupantDto(
     Guid UserId, string FullName, string VehicleName, DateTime CheckedInAt, bool IsMe,
-    string? LicensePlate = null, string? Email = null, string? Phone = null, CheckInType? CheckInType = null, Guid? OccupancyId = null);
+    string? LicensePlate = null, string? Email = null, string? Phone = null, CheckInType? CheckInType = null, Guid? OccupancyId = null,
+    VehicleType VehicleType = VehicleType.Car);
 
 public sealed record CellDto(int Row, int Col, CellType Type, string? Label = null, Guid? SlotId = null, SlotStatus? Status = null, OccupantDto? Occupant = null);
 
@@ -76,7 +77,7 @@ public static class ParkingEndpoints
                 s.Id, s.Name, s.Row, s.Col, s.Status, s.OccupiedByUserId, s.ActiveOccupancyId,
                 Occupant = s.OccupiedBy == null ? null : new { s.OccupiedBy.FullName, s.OccupiedBy.Email, s.OccupiedBy.Phone },
                 Occupancy = db.Occupancies.Where(o => o.Id == s.ActiveOccupancyId)
-                    .Select(o => new { o.CheckedInAt, o.VehicleNameSnapshot, o.LicensePlateSnapshot, o.CheckInType }).FirstOrDefault(),
+                    .Select(o => new { o.CheckedInAt, o.VehicleNameSnapshot, o.VehicleTypeSnapshot, o.LicensePlateSnapshot, o.CheckInType }).FirstOrDefault(),
             })
             .ToListAsync(ct);
 
@@ -97,13 +98,14 @@ public static class ParkingEndpoints
             {
                 var isMe = occupantId == viewer.UserId;
                 if (isMe) viewerSlot = s.Id;
+                var vt = s.Occupancy.VehicleTypeSnapshot;
                 occupant = isAdmin
                     ? new OccupantDto(occupantId, s.Occupant.FullName, s.Occupancy.VehicleNameSnapshot, s.Occupancy.CheckedInAt, isMe,
-                        s.Occupancy.LicensePlateSnapshot, s.Occupant.Email, s.Occupant.Phone, s.Occupancy.CheckInType, s.ActiveOccupancyId)
+                        s.Occupancy.LicensePlateSnapshot, s.Occupant.Email, s.Occupant.Phone, s.Occupancy.CheckInType, s.ActiveOccupancyId, vt)
                     : isMe
                         ? new OccupantDto(occupantId, s.Occupant.FullName, s.Occupancy.VehicleNameSnapshot, s.Occupancy.CheckedInAt, true,
-                            s.Occupancy.LicensePlateSnapshot, CheckInType: s.Occupancy.CheckInType, OccupancyId: s.ActiveOccupancyId)
-                        : new OccupantDto(occupantId, s.Occupant.FullName, s.Occupancy.VehicleNameSnapshot, s.Occupancy.CheckedInAt, false);
+                            s.Occupancy.LicensePlateSnapshot, CheckInType: s.Occupancy.CheckInType, OccupancyId: s.ActiveOccupancyId, VehicleType: vt)
+                        : new OccupantDto(occupantId, s.Occupant.FullName, s.Occupancy.VehicleNameSnapshot, s.Occupancy.CheckedInAt, false, VehicleType: vt);
             }
             cells.Add(new CellDto(s.Row, s.Col, CellType.Parking, s.Name, s.Id, s.Status, occupant));
         }
@@ -156,7 +158,7 @@ public static class ParkingEndpoints
     /// Transactional check-in: lock community → verify actor and target memberships → verify slot and
     /// one-spot-per-user rule → insert occupancy and mark slot occupied → commit → broadcast.
     /// </summary>
-    private static async Task<IResult> DoCheckIn(Guid communityId, Guid slotId, Guid targetUserId, Guid actorId, CheckInType type,
+    internal static async Task<IResult> DoCheckIn(Guid communityId, Guid slotId, Guid targetUserId, Guid actorId, CheckInType type,
         AppDbContext db, CommunityGate gate, RealtimePublisher realtime, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -198,6 +200,7 @@ public static class ParkingEndpoints
             UserId = targetUserId,
             SlotNameSnapshot = slot.Name,
             VehicleNameSnapshot = target.User.VehicleName,
+            VehicleTypeSnapshot = target.User.VehicleType,
             LicensePlateSnapshot = target.User.LicensePlate,
             CheckInType = type,
             CheckedInAt = now,
@@ -232,7 +235,7 @@ public static class ParkingEndpoints
             Data = new
             {
                 status = SlotStatus.Occupied,
-                occupant = new OccupantSummary(targetUserId, target.User.FullName, target.User.VehicleName, now),
+                occupant = new OccupantSummary(targetUserId, target.User.FullName, target.User.VehicleName, now, target.User.VehicleType),
             },
         }));
         return Results.Created($"/api/v1/communities/{communityId}/slots/{slotId}",
@@ -245,7 +248,7 @@ public static class ParkingEndpoints
     private static Task<IResult> ForceCheckOut(Guid communityId, Guid slotId, HttpContext http, AppDbContext db, CommunityGate gate, RealtimePublisher realtime, CancellationToken ct) =>
         DoCheckOut(communityId, slotId, http.User.UserId(), force: true, db, gate, realtime, ct);
 
-    private static async Task<IResult> DoCheckOut(Guid communityId, Guid slotId, Guid actorId, bool force,
+    internal static async Task<IResult> DoCheckOut(Guid communityId, Guid slotId, Guid actorId, bool force,
         AppDbContext db, CommunityGate gate, RealtimePublisher realtime, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

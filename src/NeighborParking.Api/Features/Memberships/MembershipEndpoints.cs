@@ -22,7 +22,7 @@ public sealed record MemberDto(
     Guid MembershipId, Guid UserId, string FullName, string VehicleName, MembershipRole Role, bool IsMe,
     string? Email = null, string? Phone = null, string? LicensePlate = null,
     MembershipStatus? Status = null, DateTime? JoinedAt = null, DateTime? RequestedAt = null, string? StatusReason = null,
-    ActiveSlotDto? ActiveSlot = null);
+    ActiveSlotDto? ActiveSlot = null, VehicleType VehicleType = VehicleType.Car);
 
 public sealed record JoinRequestDto(Guid MembershipId, Guid UserId, string FullName, string Email, string Phone, string VehicleName, string LicensePlate, DateTime RequestedAt);
 
@@ -51,7 +51,7 @@ public static class MembershipEndpoints
     {
         var userId = http.User.UserId();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await gate.LockCommunityAsync(communityId, ct);
+        var community = await gate.LockCommunityAsync(communityId, ct);
         var membership = await db.Memberships.SingleOrDefaultAsync(m => m.CommunityId == communityId && m.UserId == userId, ct);
         var now = DateTime.UtcNow;
 
@@ -75,17 +75,19 @@ public static class MembershipEndpoints
         }
 
         // New request, or a re-request after rejection, leaving or removal: reopen the single membership record.
+        // Open communities admit the person straight away; the others queue the request for an administrator.
+        var open = community.JoinPolicy == JoinPolicy.Open;
         membership.Role = MembershipRole.Member;
-        membership.Status = MembershipStatus.Pending;
+        membership.Status = open ? MembershipStatus.Approved : MembershipStatus.Pending;
         membership.RequestedAt = now;
-        membership.DecidedAt = null;
+        membership.DecidedAt = open ? now : null;
         membership.DecidedByUserId = null;
         membership.StatusReason = null;
-        db.Audit(communityId, userId, AuditActions.JoinRequested, targetUserId: userId);
+        db.Audit(communityId, userId, open ? AuditActions.JoinedOpenCommunity : AuditActions.JoinRequested, targetUserId: userId);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        await realtime.PublishAsync(new CommunityBroadcast(communityId, MembershipEvent(communityId, membership.Id, "JOIN_REQUESTED")));
+        await realtime.PublishAsync(new CommunityBroadcast(communityId, MembershipEvent(communityId, membership.Id, open ? "MEMBER_JOINED" : "JOIN_REQUESTED")));
         return Results.Created($"/api/v1/communities/{communityId}/join-requests/mine", new { membershipId = membership.Id, status = membership.Status });
     }
 
@@ -127,7 +129,14 @@ public static class MembershipEndpoints
         CommunityGate gate, RealtimePublisher realtime, CancellationToken ct)
     {
         reason = ValidReason(reason);
-        var actorId = http.User.UserId();
+        var status = await DecideCore(communityId, membershipId, approve, reason, http.User.UserId(), db, gate, realtime, ct);
+        return Results.Ok(new { membershipId, status });
+    }
+
+    /// <summary>Approves or rejects a pending request as <paramref name="actorId"/> (also used by the sample-community admins).</summary>
+    internal static async Task<MembershipStatus> DecideCore(Guid communityId, Guid membershipId, bool approve, string? reason, Guid actorId,
+        AppDbContext db, CommunityGate gate, RealtimePublisher realtime, CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await gate.LockAndRequireAsync(communityId, actorId, Requirement.Admin, ct);
         var target = await db.Memberships.SingleOrDefaultAsync(m => m.Id == membershipId && m.CommunityId == communityId, ct)
@@ -152,7 +161,7 @@ public static class MembershipEndpoints
             new CommunityBroadcast(communityId, MembershipEvent(communityId, membershipId, kind)),
             new UserMessage(target.UserId, MembershipEvent(communityId, membershipId, kind)),
         ]);
-        return Results.Ok(new { membershipId, status = target.Status });
+        return target.Status;
     }
 
     // ---------- Directory ----------
@@ -181,7 +190,7 @@ public static class MembershipEndpoints
             .Select(m => new
             {
                 m.Id, m.UserId, m.Role, m.Status, m.RequestedAt, m.DecidedAt, m.StatusReason,
-                m.User.FullName, m.User.VehicleName, m.User.Email, m.User.Phone, m.User.LicensePlate,
+                m.User.FullName, m.User.VehicleName, m.User.VehicleType, m.User.Email, m.User.Phone, m.User.LicensePlate,
             })
             .ToListAsync(ct);
 
@@ -198,11 +207,11 @@ public static class MembershipEndpoints
                 var isMe = r.UserId == viewerId;
                 if (!isAdmin && !isMe)
                 {
-                    return new MemberDto(r.Id, r.UserId, r.FullName, r.VehicleName, r.Role, false);
+                    return new MemberDto(r.Id, r.UserId, r.FullName, r.VehicleName, r.Role, false, VehicleType: r.VehicleType);
                 }
                 var slot = active.TryGetValue(r.UserId, out var o) ? new ActiveSlotDto(o.ParkingSlotId, o.Name, o.CheckedInAt) : null;
                 return new MemberDto(r.Id, r.UserId, r.FullName, r.VehicleName, r.Role, isMe,
-                    r.Email, r.Phone, r.LicensePlate, r.Status, r.DecidedAt ?? r.RequestedAt, r.RequestedAt, isAdmin ? r.StatusReason : null, slot);
+                    r.Email, r.Phone, r.LicensePlate, r.Status, r.DecidedAt ?? r.RequestedAt, r.RequestedAt, isAdmin ? r.StatusReason : null, slot, r.VehicleType);
             })
             .ToList();
 

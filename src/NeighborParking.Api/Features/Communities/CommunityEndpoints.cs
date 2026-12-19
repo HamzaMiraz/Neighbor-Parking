@@ -11,22 +11,25 @@ using Npgsql;
 
 namespace NeighborParking.Api.Features.Communities;
 
-public sealed record CreateCommunityRequest(string? Name, string? Description, string? Address, int GridRows, int GridCols);
-public sealed record UpdateCommunityRequest(string? Name, string? Description, string? Address);
+public sealed record CreateCommunityRequest(string? Name, string? Description, string? Address, int GridRows, int GridCols, string? JoinPolicy = null);
+public sealed record UpdateCommunityRequest(string? Name, string? Description, string? Address, string? JoinPolicy = null);
 public sealed record ArchiveCommunityRequest(string? ConfirmName);
 
 public sealed record CommunityDetailDto(
     Guid Id, string Name, string Code, string? Description, string? Address, MembershipRole Role,
     int GridRows, int GridCols, int LayoutVersion, long MapVersion, Guid OwnerUserId,
-    int MemberCount, int TotalSpots, int AvailableSpots, int? PendingRequestCount, DateTime CreatedAt);
+    int MemberCount, int TotalSpots, int AvailableSpots, int? PendingRequestCount, DateTime CreatedAt,
+    JoinPolicy JoinPolicy, bool IsSample);
 
-public sealed record SearchResultDto(Guid Id, string Name, string Code, string? Description, MembershipStatus? MembershipStatus);
+/// <summary>What outsiders may see: no address, layout, occupancy or member names.</summary>
+public sealed record SearchResultDto(Guid Id, string Name, string Code, string? Description, MembershipStatus? MembershipStatus,
+    JoinPolicy JoinPolicy, bool IsSample, int MemberCount, int TotalSpots);
 
 public sealed record MyParkingDto(Guid CommunityId, string CommunityName, Guid SlotId, string SlotName, DateTime CheckedInAt);
 
 public sealed record CommunityCardDto(
     Guid Id, string Name, string Code, string? Description, MembershipRole Role,
-    int TotalSpots, int AvailableSpots, int? PendingRequestCount, MyParkingDto? MyParking);
+    int TotalSpots, int AvailableSpots, int? PendingRequestCount, MyParkingDto? MyParking, bool IsSample = false);
 
 public sealed record MyRequestDto(Guid MembershipId, Guid CommunityId, string CommunityName, string CommunityCode, MembershipStatus Status, DateTime RequestedAt, string? Reason);
 
@@ -42,6 +45,8 @@ public static class CommunityEndpoints
 
         var group = api.MapGroup("/communities").WithTags("Communities");
         group.MapGet("/search", Search).RequireRateLimiting(RateLimitPolicies.Search);
+        group.MapGet("/discover", Discover).RequireRateLimiting(RateLimitPolicies.Search)
+            .WithSummary("Up to 10 random active communities the caller has not joined yet, for browsing.");
         group.MapPost("", Create);
         group.MapGet("/{communityId:guid}", Get);
         group.MapPatch("/{communityId:guid}", Update);
@@ -59,7 +64,7 @@ public static class CommunityEndpoints
         var userId = http.User.UserId();
         var memberships = await db.Memberships.AsNoTracking()
             .Where(m => m.UserId == userId && m.Status == MembershipStatus.Approved && m.Community.Status == CommunityStatus.Active)
-            .Select(m => new { m.CommunityId, m.Role, m.Community.Name, m.Community.Code, m.Community.Description })
+            .Select(m => new { m.CommunityId, m.Role, m.Community.Name, m.Community.Code, m.Community.Description, m.Community.IsSample })
             .ToListAsync(ct);
         var ids = memberships.Select(m => m.CommunityId).ToList();
 
@@ -85,7 +90,7 @@ public static class CommunityEndpoints
                 spots.TryGetValue(m.CommunityId, out var s) ? s.Total : 0,
                 spots.TryGetValue(m.CommunityId, out var s2) ? s2.Available : 0,
                 m.Role.IsAdmin() ? pending.GetValueOrDefault(m.CommunityId) : null,
-                parkingByCommunity.GetValueOrDefault(m.CommunityId)))
+                parkingByCommunity.GetValueOrDefault(m.CommunityId), m.IsSample))
             .OrderByDescending(c => c.Role.Rank())
             .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -137,10 +142,37 @@ public static class CommunityEndpoints
             .OrderByDescending(c => c.Code == code)
             .ThenBy(c => c.Name)
             .Take(20)
-            .Select(c => new SearchResultDto(c.Id, c.Name, c.Code, c.Description,
-                db.Memberships.Where(m => m.CommunityId == c.Id && m.UserId == userId).Select(m => (MembershipStatus?)m.Status).FirstOrDefault()))
+            .Select(ToSearchResult(db, userId))
             .ToListAsync(ct);
         return Results.Ok(new { results });
+    }
+
+    /// <summary>Random sample of communities to browse. Communities the caller already belongs to are left out.</summary>
+    private static async Task<IResult> Discover(HttpContext http, AppDbContext db, CancellationToken ct)
+    {
+        var userId = http.User.UserId();
+        var results = await db.Communities.AsNoTracking()
+            .Where(c => c.Status == CommunityStatus.Active &&
+                        !db.Memberships.Any(m => m.CommunityId == c.Id && m.UserId == userId &&
+                                                 (m.Status == MembershipStatus.Approved || m.Status == MembershipStatus.Banned)))
+            .OrderBy(_ => EF.Functions.Random())
+            .Take(10)
+            .Select(ToSearchResult(db, userId))
+            .ToListAsync(ct);
+        return Results.Ok(new { results });
+    }
+
+    private static System.Linq.Expressions.Expression<Func<Community, SearchResultDto>> ToSearchResult(AppDbContext db, Guid userId) =>
+        c => new SearchResultDto(c.Id, c.Name, c.Code, c.Description,
+            db.Memberships.Where(m => m.CommunityId == c.Id && m.UserId == userId).Select(m => (MembershipStatus?)m.Status).FirstOrDefault(),
+            c.JoinPolicy, c.IsSample,
+            db.Memberships.Count(m => m.CommunityId == c.Id && m.Status == MembershipStatus.Approved),
+            db.ParkingSlots.Count(s => s.CommunityId == c.Id && s.ArchivedAt == null));
+
+    private static bool TryJoinPolicy(string? text, out JoinPolicy policy)
+    {
+        if (string.IsNullOrWhiteSpace(text)) { policy = JoinPolicy.Approval; return true; }
+        return EnumText<JoinPolicy>.TryParse(text, out policy);
     }
 
     private static async Task<IResult> Create(CreateCommunityRequest body, HttpContext http, AppDbContext db, CancellationToken ct)
@@ -154,6 +186,7 @@ public static class CommunityEndpoints
             .Check((address?.Length ?? 0) <= 200, "address", "Address must be at most 200 characters.")
             .Check(body.GridRows is >= 1 and <= 50, "gridRows", "Rows must be between 1 and 50.")
             .Check(body.GridCols is >= 1 and <= 50, "gridCols", "Columns must be between 1 and 50.")
+            .Check(TryJoinPolicy(body.JoinPolicy, out var joinPolicy), "joinPolicy", "Choose who can join.")
             .ThrowIfInvalid();
 
         var userId = http.User.UserId();
@@ -169,6 +202,7 @@ public static class CommunityEndpoints
                 OwnerUserId = userId,
                 GridRows = body.GridRows,
                 GridCols = body.GridCols,
+                JoinPolicy = joinPolicy,
             };
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             db.Communities.Add(community);
@@ -183,7 +217,7 @@ public static class CommunityEndpoints
                 DecidedAt = DateTime.UtcNow,
                 DecidedByUserId = userId,
             });
-            db.Audit(community.Id, userId, AuditActions.CommunityCreated, metadata: new { community.Name, community.Code, body.GridRows, body.GridCols });
+            db.Audit(community.Id, userId, AuditActions.CommunityCreated, metadata: new { community.Name, community.Code, body.GridRows, body.GridCols, joinPolicy });
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -216,6 +250,7 @@ public static class CommunityEndpoints
             .Length(name, "name", "Community name", 2, 100)
             .Check((description?.Length ?? 0) <= 500, "description", "Description must be at most 500 characters.")
             .Check((address?.Length ?? 0) <= 200, "address", "Address must be at most 200 characters.")
+            .Check(body.JoinPolicy is null || EnumText<JoinPolicy>.TryParse(body.JoinPolicy, out _), "joinPolicy", "Choose who can join.")
             .ThrowIfInvalid();
 
         var userId = http.User.UserId();
@@ -225,6 +260,11 @@ public static class CommunityEndpoints
         if (community.Name != name) { changes["name"] = name; community.Name = name!; }
         if (community.Description != description) { changes["description"] = true; community.Description = description; }
         if (community.Address != address) { changes["address"] = true; community.Address = address; }
+        if (body.JoinPolicy is not null && EnumText<JoinPolicy>.TryParse(body.JoinPolicy, out var policy) && community.JoinPolicy != policy)
+        {
+            changes["joinPolicy"] = policy;
+            community.JoinPolicy = policy;
+        }
         if (changes.Count > 0)
         {
             db.Audit(communityId, userId, AuditActions.CommunityUpdated, metadata: changes);
@@ -283,6 +323,6 @@ public static class CommunityEndpoints
             ? await db.Memberships.CountAsync(m => m.CommunityId == communityId && m.Status == MembershipStatus.Pending, ct)
             : null;
         return new CommunityDetailDto(c.Id, c.Name, c.Code, c.Description, c.Address, row.Role, c.GridRows, c.GridCols,
-            c.LayoutVersion, c.MapVersion, c.OwnerUserId, memberCount, total, available, pending, c.CreatedAt);
+            c.LayoutVersion, c.MapVersion, c.OwnerUserId, memberCount, total, available, pending, c.CreatedAt, c.JoinPolicy, c.IsSample);
     }
 }

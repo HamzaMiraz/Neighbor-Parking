@@ -96,10 +96,12 @@ builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<CommunityGate>();
 builder.Services.AddScoped<DemoSeeder>();
+builder.Services.AddScoped<ShowcaseSeeder>();
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<RealtimePublisher>();
 builder.Services.AddHostedService<RealtimeDispatcher>();
 builder.Services.AddHostedService<SessionCleanupJob>();
+builder.Services.AddHostedService<ShowcaseActivity>();
 
 builder.Services.Configure<JsonOptions>(o => JsonDefaults.Configure(o.SerializerOptions));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
@@ -169,7 +171,7 @@ if (command is not null)
 }
 
 var dbOptions = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DatabaseOptions>>().Value;
-if (dbOptions.MigrateOnStartup || dbOptions.SeedDemoData)
+if (dbOptions.MigrateOnStartup || dbOptions.SeedDemoData || dbOptions.SeedShowcase)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -177,6 +179,10 @@ if (dbOptions.MigrateOnStartup || dbOptions.SeedDemoData)
     if (dbOptions.SeedDemoData && !app.Environment.IsProduction())
     {
         await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync(CancellationToken.None);
+    }
+    if (dbOptions.SeedShowcase)
+    {
+        await scope.ServiceProvider.GetRequiredService<ShowcaseSeeder>().SeedAsync(CancellationToken.None);
     }
 }
 

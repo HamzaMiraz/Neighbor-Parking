@@ -4,6 +4,22 @@ export type CellType = 'EMPTY' | 'PARKING' | 'ROAD' | 'ENTRY_GATE' | 'EXIT_GATE'
 export type SlotStatus = 'AVAILABLE' | 'OCCUPIED';
 export type CheckInType = 'SELF' | 'ADMIN_FORCE';
 export type CheckoutType = 'SELF' | 'ADMIN_FORCE' | 'MEMBER_REMOVAL' | 'COMMUNITY_ARCHIVED';
+export type VehicleType = 'CAR' | 'SUV' | 'MICROBUS' | 'MOTORCYCLE' | 'BICYCLE' | 'CNG' | 'TRUCK';
+export type JoinPolicy = 'APPROVAL' | 'OPEN';
+
+export const VEHICLE_TYPES: { value: VehicleType; label: string }[] = [
+  { value: 'CAR', label: 'Car' },
+  { value: 'SUV', label: 'SUV / Jeep' },
+  { value: 'MICROBUS', label: 'Microbus / Van' },
+  { value: 'MOTORCYCLE', label: 'Motorcycle' },
+  { value: 'BICYCLE', label: 'Bicycle' },
+  { value: 'CNG', label: 'CNG / Auto-rickshaw' },
+  { value: 'TRUCK', label: 'Pickup / Truck' },
+];
+export const vehicleTypeLabel = (t: VehicleType | null | undefined): string =>
+  VEHICLE_TYPES.find((v) => v.value === t)?.label ?? 'Car';
+/** Icon name in shared/icon.ts for each vehicle type. */
+export const vehicleIcon = (t: VehicleType | null | undefined): string => 'v' + (t ?? 'CAR');
 
 export const isAdminRole = (role: Role | null | undefined): boolean => role === 'OWNER' || role === 'ADMIN';
 
@@ -14,6 +30,7 @@ export interface User {
   phone: string;
   vehicleName: string;
   licensePlate: string;
+  vehicleType: VehicleType;
   createdAt: string;
 }
 
@@ -35,6 +52,7 @@ export interface CommunityCard {
   availableSpots: number;
   pendingRequestCount?: number;
   myParking?: MyParking;
+  isSample?: boolean;
 }
 
 export interface MyRequest {
@@ -59,6 +77,10 @@ export interface SearchResult {
   code: string;
   description?: string;
   membershipStatus?: MembershipStatus;
+  joinPolicy: JoinPolicy;
+  isSample: boolean;
+  memberCount: number;
+  totalSpots: number;
 }
 
 export interface CommunityDetail {
@@ -78,12 +100,15 @@ export interface CommunityDetail {
   availableSpots: number;
   pendingRequestCount?: number;
   createdAt: string;
+  joinPolicy: JoinPolicy;
+  isSample: boolean;
 }
 
 export interface Occupant {
   userId: string;
   fullName: string;
   vehicleName: string;
+  vehicleType?: VehicleType;
   checkedInAt: string;
   isMe: boolean;
   licensePlate?: string;
@@ -129,6 +154,7 @@ export interface Member {
   userId: string;
   fullName: string;
   vehicleName: string;
+  vehicleType?: VehicleType;
   role: Role;
   isMe: boolean;
   email?: string;
@@ -237,7 +263,7 @@ export interface RealtimeEvent {
   timestamp: string;
   data?: {
     status?: SlotStatus | string;
-    occupant?: { userId: string; fullName: string; vehicleName: string; checkedInAt: string };
+    occupant?: { userId: string; fullName: string; vehicleName: string; checkedInAt: string; vehicleType?: VehicleType };
     membershipId?: string;
     kind?: string;
     layoutVersion?: number;

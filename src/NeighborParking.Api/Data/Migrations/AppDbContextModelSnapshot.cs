@@ -116,6 +116,16 @@ namespace NeighborParking.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("grid_rows");
 
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sample");
+
+                    b.Property<string>("JoinPolicy")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("join_policy");
+
                     b.Property<string>("LayoutJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -167,6 +177,8 @@ namespace NeighborParking.Api.Data.Migrations
                             t.HasCheckConstraint("ck_communities_grid_cols", "grid_cols BETWEEN 1 AND 50");
 
                             t.HasCheckConstraint("ck_communities_grid_rows", "grid_rows BETWEEN 1 AND 50");
+
+                            t.HasCheckConstraint("ck_communities_join_policy", "join_policy IN ('APPROVAL', 'OPEN')");
 
                             t.HasCheckConstraint("ck_communities_layout_version", "layout_version >= 1");
 
@@ -327,6 +339,12 @@ namespace NeighborParking.Api.Data.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("vehicle_name_snapshot");
 
+                    b.Property<string>("VehicleTypeSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("vehicle_type_snapshot");
+
                     b.HasKey("Id")
                         .HasName("pk_occupancies");
 
@@ -361,6 +379,8 @@ namespace NeighborParking.Api.Data.Migrations
                             t.HasCheckConstraint("ck_occupancies_checkout_fields", "(checked_out_at IS NULL AND checked_out_by_user_id IS NULL AND checkout_type IS NULL) OR (checked_out_at IS NOT NULL AND checked_out_by_user_id IS NOT NULL AND checkout_type IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_occupancies_checkout_type", "checkout_type IS NULL OR checkout_type IN ('SELF', 'ADMIN_FORCE', 'MEMBER_REMOVAL', 'COMMUNITY_ARCHIVED')");
+
+                            t.HasCheckConstraint("ck_occupancies_vehicle_type", "vehicle_type_snapshot IN ('CAR', 'SUV', 'MICROBUS', 'MOTORCYCLE', 'BICYCLE', 'CNG', 'TRUCK')");
                         });
                 });
 
@@ -570,6 +590,12 @@ namespace NeighborParking.Api.Data.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("vehicle_name");
 
+                    b.Property<string>("VehicleType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("vehicle_type");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
@@ -577,7 +603,10 @@ namespace NeighborParking.Api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_normalized_email");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_vehicle_type", "vehicle_type IN ('CAR', 'SUV', 'MICROBUS', 'MOTORCYCLE', 'BICYCLE', 'CNG', 'TRUCK')");
+                        });
                 });
 
             modelBuilder.Entity("NeighborParking.Api.Domain.AuditLog", b =>

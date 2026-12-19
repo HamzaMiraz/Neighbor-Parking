@@ -57,6 +57,7 @@ Every `git push` to `main` redeploys automatically.
 ## What "free" means
 
 - **The app sleeps.** Render stops a free service after 15 minutes without visitors. The next visitor waits about a minute while it starts again. After that it's fast. Open browser tabs reconnect to live updates by themselves.
+- **Keeping it awake.** A free monitor such as [cron-job.org](https://cron-job.org) or [UptimeRobot](https://uptimerobot.com) can open `https://neighborparking.onrender.com/health/live` every 10 minutes, so the app never falls asleep. One always-on free service fits inside Render's 750 free hours a month.
 - **The database sleeps too.** Neon pauses after a few idle minutes and wakes in under a second. Free storage is about 0.5 GB, far more than this app needs for many communities.
 - **Hours.** Render gives 750 free hours a month, enough for one service running all month.
 - Free plans and their limits are set by the providers and can change. Check their pricing pages if something stops working.

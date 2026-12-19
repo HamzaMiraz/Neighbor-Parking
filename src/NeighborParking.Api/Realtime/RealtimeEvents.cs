@@ -30,7 +30,7 @@ public sealed record RealtimeEvent
     public DateTime Timestamp { get; init; } = DateTime.UtcNow;
 }
 
-public sealed record OccupantSummary(Guid UserId, string FullName, string VehicleName, DateTime CheckedInAt);
+public sealed record OccupantSummary(Guid UserId, string FullName, string VehicleName, DateTime CheckedInAt, NeighborParking.Api.Domain.VehicleType VehicleType);
 
 /// <summary>Work items processed in order by the dispatcher.</summary>
 public abstract record RealtimeCommand;

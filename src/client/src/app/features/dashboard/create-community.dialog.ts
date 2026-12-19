@@ -2,7 +2,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api, ApiError } from '../../core/api';
-import { CommunityDetail } from '../../core/models';
+import { CommunityDetail, JoinPolicy } from '../../core/models';
 import { Toasts } from '../../core/ui';
 import { Icon } from '../../shared/icon';
 import { MAX_GRID, SIZE_PRESETS, TEMPLATES, TemplateId, buildTemplate, countSpots, templateFits } from '../community/layout-templates';
@@ -33,6 +33,21 @@ import { MAX_GRID, SIZE_PRESETS, TEMPLATES, TemplateId, buildTemplate, countSpot
             <label for="c-address">Private address <span class="muted">(members only)</span></label>
             <input id="c-address" class="input" formControlName="address" maxlength="200" placeholder="Road 12, Dhanmondi" />
           </div>
+          <fieldset class="field policy">
+            <legend class="label">Who can join?</legend>
+            <div class="templates">
+              <label class="template" [class.active]="form.controls.joinPolicy.value === 'APPROVAL'">
+                <input type="radio" class="sr-only" formControlName="joinPolicy" value="APPROVAL" />
+                <strong><np-icon name="lock" [size]="14" /> Approval needed</strong>
+                <small>Residents ask to join; an admin approves them.</small>
+              </label>
+              <label class="template" [class.active]="form.controls.joinPolicy.value === 'OPEN'">
+                <input type="radio" class="sr-only" formControlName="joinPolicy" value="OPEN" />
+                <strong><np-icon name="users" [size]="14" /> Open to everyone</strong>
+                <small>Anyone who finds it joins instantly, e.g. a free public lot.</small>
+              </label>
+            </div>
+          </fieldset>
         </div>
       } @else {
         <div class="grid-setup">
@@ -133,6 +148,10 @@ import { MAX_GRID, SIZE_PRESETS, TEMPLATES, TemplateId, buildTemplate, countSpot
     .stepper { display: flex; align-items: center; gap: .3rem; }
     .stepper .input { width: 4.2rem; text-align: center; min-height: 34px; padding: .3rem; }
     .hint { font-size: .8rem; margin: 0; }
+    .policy { border: 0; padding: 0; margin: 0; }
+    .policy .template { cursor: pointer; }
+    .policy .template:focus-within { box-shadow: var(--focus); }
+    .policy strong { display: inline-flex; align-items: center; gap: .35rem; }
     .preview { margin: 0; position: sticky; top: 0; display: grid; gap: .6rem; justify-items: center; padding: 1rem; border-radius: var(--radius); background: var(--paper-2); border: 1px solid var(--line); }
     .mini { display: grid; gap: 1px; }
     .mini i { width: var(--m); height: var(--m); border-radius: 2px; background: color-mix(in srgb, var(--empty) 80%, var(--line)); }
@@ -170,6 +189,7 @@ export class CreateCommunityDialog {
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     description: [''],
     address: [''],
+    joinPolicy: ['APPROVAL' as JoinPolicy],
   });
 
   private readonly generated = computed(() => buildTemplate(this.fits(this.template()) ? this.template() : 'blank', this.rows(), this.cols()));
@@ -220,6 +240,7 @@ export class CreateCommunityDialog {
         name: v.name,
         description: v.description || undefined,
         address: v.address || undefined,
+        joinPolicy: v.joinPolicy,
         gridRows: this.rows(),
         gridCols: this.cols(),
       });

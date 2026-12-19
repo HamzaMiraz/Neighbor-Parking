@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../core/api';
 import { Auth } from '../../core/auth';
+import { VEHICLE_TYPES, VehicleType } from '../../core/models';
 import { Toasts } from '../../core/ui';
 import { Icon } from '../../shared/icon';
 
@@ -98,6 +99,13 @@ import { Icon } from '../../shared/icon';
                 @if (fieldError('password'); as e) { <span class="error">{{ e }}</span> } @else { <span class="hint">8+ characters with a letter and a number.</span> }
               </div>
             </div>
+            <div class="field">
+              <label for="reg-vtype">Vehicle type</label>
+              <select id="reg-vtype" class="select" formControlName="vehicleType">
+                @for (v of vehicleTypes; track v.value) { <option [value]="v.value">{{ v.label }}</option> }
+              </select>
+              @if (fieldError('vehicleType'); as e) { <span class="error">{{ e }}</span> } @else { <span class="hint">Shown as the icon on your parking spot.</span> }
+            </div>
             <div class="grid-2">
               <div class="field">
                 <label for="reg-vehicle">Vehicle model</label>
@@ -178,7 +186,9 @@ export class AuthPage {
     password: ['', [Validators.required, Validators.minLength(8)]],
     vehicleName: ['', Validators.required],
     licensePlate: ['', Validators.required],
+    vehicleType: ['CAR' as VehicleType],
   });
+  protected readonly vehicleTypes = VEHICLE_TYPES;
 
   protected fieldError(name: string): string | null {
     const server = this.serverErrors()[name]?.[0];

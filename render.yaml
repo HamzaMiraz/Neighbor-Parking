@@ -29,4 +29,8 @@ services:
       # Create/upgrade the tables on every start (safe: migrations are idempotent).
       - key: Database__MigrateOnStartup
         value: "true"
+      # Ten sample communities (open and approval-only, with parked vehicles) so first-time visitors
+      # have something to explore. They are marked "Sample" in the app. Created once; safe to keep on.
+      - key: Database__SeedShowcase
+        value: "true"
       # RENDER_EXTERNAL_URL (https://<name>.onrender.com) is set by Render and is allowed automatically.

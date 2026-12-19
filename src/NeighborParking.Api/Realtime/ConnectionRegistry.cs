@@ -21,6 +21,10 @@ public sealed class ConnectionRegistry
 
     public int Count => _connections.Count;
 
+    /// <summary>Communities that at least one open connection is watching right now.</summary>
+    public HashSet<Guid> WatchedCommunities() =>
+        _connections.Values.SelectMany(e => e.Communities.Keys).ToHashSet();
+
     public void Add(string connectionId, Guid userId, Guid sessionId, HubCallerContext context) =>
         _connections[connectionId] = new Entry(userId, sessionId, context);
 

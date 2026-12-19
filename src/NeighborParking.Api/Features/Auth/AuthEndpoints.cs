@@ -10,15 +10,15 @@ using NeighborParking.Api.Security;
 
 namespace NeighborParking.Api.Features.Auth;
 
-public sealed record RegisterRequest(string? FullName, string? Email, string? Password, string? Phone, string? VehicleName, string? LicensePlate);
+public sealed record RegisterRequest(string? FullName, string? Email, string? Password, string? Phone, string? VehicleName, string? LicensePlate, string? VehicleType = null);
 public sealed record LoginRequest(string? Email, string? Password);
-public sealed record UpdateProfileRequest(string? FullName, string? Phone, string? VehicleName, string? LicensePlate);
+public sealed record UpdateProfileRequest(string? FullName, string? Phone, string? VehicleName, string? LicensePlate, string? VehicleType = null);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword, bool SignOutOtherSessions = true);
 
 /// <summary>The signed-in user's own profile. Never contains the password hash or session data.</summary>
-public sealed record MeDto(Guid Id, string FullName, string Email, string Phone, string VehicleName, string LicensePlate, DateTime CreatedAt)
+public sealed record MeDto(Guid Id, string FullName, string Email, string Phone, string VehicleName, string LicensePlate, DateTime CreatedAt, VehicleType VehicleType)
 {
-    public static MeDto From(User u) => new(u.Id, u.FullName, u.Email, u.Phone, u.VehicleName, u.LicensePlate, u.CreatedAt);
+    public static MeDto From(User u) => new(u.Id, u.FullName, u.Email, u.Phone, u.VehicleName, u.LicensePlate, u.CreatedAt, u.VehicleType);
 }
 
 public sealed record SessionDto(Guid Id, DateTime CreatedAt, DateTime LastSeenAt, DateTime ExpiresAt, string? UserAgent, string? IpAddress, bool Current);
@@ -64,7 +64,8 @@ public static class AuthEndpoints
             .Check(Normalize.IsValidEmail(email), "email", "Enter a valid email address.")
             .Check(Normalize.IsValidPhone(phone), "phone", "Enter a valid phone number (6–15 digits, optional +).")
             .Length(vehicle, "vehicleName", "Vehicle name", 2, 80)
-            .Check(Normalize.IsValidPlate(plate), "licensePlate", "Enter a valid license plate (2–20 letters, digits, spaces or dashes).");
+            .Check(Normalize.IsValidPlate(plate), "licensePlate", "Enter a valid license plate (2–20 letters, digits, spaces or dashes).")
+            .Check(TryVehicleType(body.VehicleType, VehicleType.Car, out var vehicleType), "vehicleType", "Choose a vehicle type from the list.");
         ValidatePassword(v, "password", password, email);
         v.ThrowIfInvalid();
 
@@ -82,6 +83,7 @@ public static class AuthEndpoints
             PasswordHash = hasher.Hash(password),
             Phone = phone,
             VehicleName = vehicle!,
+            VehicleType = vehicleType,
             LicensePlate = plate,
         };
         db.Users.Add(user);
@@ -170,16 +172,25 @@ public static class AuthEndpoints
             .Check(Normalize.IsValidPhone(phone), "phone", "Enter a valid phone number (6–15 digits, optional +).")
             .Length(vehicle, "vehicleName", "Vehicle name", 2, 80)
             .Check(Normalize.IsValidPlate(plate), "licensePlate", "Enter a valid license plate (2–20 letters, digits, spaces or dashes).")
+            .Check(body.VehicleType is null || EnumText<VehicleType>.TryParse(body.VehicleType, out _), "vehicleType", "Choose a vehicle type from the list.")
             .ThrowIfInvalid();
 
         var userId = http.User.UserId();
         var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
+        if (body.VehicleType is not null && EnumText<VehicleType>.TryParse(body.VehicleType, out var vehicleType)) user.VehicleType = vehicleType;
         user.FullName = fullName!;
         user.Phone = phone;
         user.VehicleName = vehicle!;
         user.LicensePlate = plate;
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { user = MeDto.From(user) });
+    }
+
+    /// <summary>Missing means the default; an unknown value is a validation error.</summary>
+    private static bool TryVehicleType(string? text, VehicleType fallback, out VehicleType value)
+    {
+        if (string.IsNullOrWhiteSpace(text)) { value = fallback; return true; }
+        return EnumText<VehicleType>.TryParse(text, out value);
     }
 
     private static async Task<IResult> ChangePassword(ChangePasswordRequest body, HttpContext http, AppDbContext db, PasswordHasher hasher,

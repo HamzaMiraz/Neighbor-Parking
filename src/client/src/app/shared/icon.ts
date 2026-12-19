@@ -58,6 +58,14 @@ const PATHS: Record<string, string> = {
   monitor: 'M3 4h18v12H3zM8 20h8M12 16v4',
   cursor: 'M5 3l14 7.5-6.2 1.7L11 18.5z',
   hash: 'M5 9h14M5 15h14M10 4L8 20M16 4l-2 16',
+  // Vehicle types (side view), used on occupied parking spots.
+  vCAR: 'M5 16H3v-3.2l2.2-.8L7.6 8h7.8l3.2 4 2.4.8V16h-2M9 16h6M11 8v4M5.2 12h13.4M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  vSUV: 'M5 17H3v-5l2-5h11l3 5h2v5h-2M9 17h6M3 12h16M11 7v5M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  vMICROBUS: 'M5 17H3V7a2 2 0 0 1 2-2h10l4 5 2 1v6h-2M9 17h6M3 10h16M8 5v5M13 5v5M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  vMOTORCYCLE: 'M5 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 15h5l3-4h3l3 4M8 11h4M15 7h2l2 4',
+  vBICYCLE: 'M5.5 18a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18.5 18a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5.5 14.5L9 8h6l3.5 6.5M9 8l3 6.5L15 8M7.5 6h3M15 8l-1-2.5h2',
+  vCNG: 'M4 16v-6a6 6 0 0 1 6-6h4a3 3 0 0 1 3 3v9M17 16h3v-3l-3-2M4 10h13M10 4v6M9 16h4M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  vTRUCK: 'M3 16V7h11v9M14 10h4l3 3v3h-2M3 16h2M9 16h6M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 };
 
 @Component({

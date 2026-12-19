@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { CommunityCard, Dashboard, MyParking, isAdminRole } from '../../core/models';
+import { CommunityCard, Dashboard, MyParking, SearchResult, isAdminRole } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { Clock, Dialogs, Toasts, formatDuration, formatRelative } from '../../core/ui';
 import { Confirm } from '../../shared/dialogs';
@@ -103,6 +103,31 @@ import { CreateCommunityDialog } from './create-community.dialog';
               <button class="btn primary" type="button" (click)="create()">Create community</button>
             </div>
           </div>
+          @if (suggestions().length) {
+            <section class="explore" aria-labelledby="explore-title">
+              <h2 id="explore-title">Try one of these</h2>
+              <div class="explore-grid">
+                @for (s of suggestions(); track s.id) {
+                  <article class="card explore-card">
+                    <div class="row-wrap">
+                      @if (s.joinPolicy === 'OPEN') { <span class="badge ok">Open</span> } @else { <span class="badge">Approval</span> }
+                      @if (s.isSample) { <span class="badge warn">Sample</span> }
+                    </div>
+                    <h3>{{ s.name }}</h3>
+                    <p class="muted">{{ s.totalSpots }} spots · {{ s.memberCount }} members</p>
+                    @if (s.membershipStatus === 'PENDING') {
+                      <span class="badge warn">Request sent</span>
+                    } @else {
+                      <button class="btn sm" [class.primary]="s.joinPolicy === 'OPEN'" [class.outline]="s.joinPolicy !== 'OPEN'" type="button"
+                              [disabled]="busyId() === s.id" (click)="join(s)">
+                        {{ s.joinPolicy === 'OPEN' ? 'Join now' : 'Request access' }}
+                      </button>
+                    }
+                  </article>
+                }
+              </div>
+            </section>
+          }
         } @else {
           <div class="cards">
             @for (c of d.communities; track c.id) {
@@ -111,6 +136,7 @@ import { CreateCommunityDialog } from './create-community.dialog';
                   <span class="badge" [class.owner]="c.role === 'OWNER'" [class.admin]="c.role === 'ADMIN'">{{ c.role }}</span>
                   @if (c.pendingRequestCount) { <span class="badge warn" title="Pending join requests">{{ c.pendingRequestCount }} request{{ c.pendingRequestCount > 1 ? 's' : '' }}</span> }
                   <span class="spacer"></span>
+                  @if (c.isSample) { <span class="badge warn" title="Sample community with fictional residents">Sample</span> }
                   <span class="code-chip">{{ c.code }}</span>
                 </header>
                 <h3>{{ c.name }}</h3>
@@ -132,6 +158,13 @@ import { CreateCommunityDialog } from './create-community.dialog';
     </div>
   `,
   styles: `
+    .explore { margin-top: 1.5rem; }
+    .explore h2 { font-size: 1.05rem; margin: 0 0 .8rem; }
+    .explore-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; }
+    .explore-card { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
+    .explore-card h3 { margin: .2rem 0 0; font-size: 1rem; }
+    .explore-card p { margin: 0 0 .3rem; font-size: .85rem; }
+    .explore-card .btn { margin-top: auto; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.1rem; }
     .community-card {
       display: flex; flex-direction: column; gap: .4rem; padding: 1.3rem; border-radius: var(--radius); border: 1px solid var(--line);
@@ -167,6 +200,7 @@ export class DashboardPage {
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly busyId = signal<string | null>(null);
+  protected readonly suggestions = signal<SearchResult[]>([]);
   private subscribed: string[] = [];
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -202,10 +236,32 @@ export class DashboardPage {
       const d = await this.api.dashboard();
       this.data.set(d);
       this.syncSubscriptions(d.communities.map(c => c.id));
+      if (!d.communities.length && !this.suggestions().length) {
+        this.api.discover().then(r => this.suggestions.set(r.results.slice(0, 4)), () => undefined);
+      }
     } catch (e) {
       this.loadError.set((e as Error).message);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected async join(s: SearchResult): Promise<void> {
+    this.busyId.set(s.id);
+    try {
+      const { status } = await this.api.requestJoin(s.id);
+      if (status === 'APPROVED') {
+        this.toasts.success(`Welcome to ${s.name}!`);
+        await this.router.navigate(['/communities', s.id, 'map']);
+      } else {
+        this.suggestions.update(list => list.map(x => (x.id === s.id ? { ...x, membershipStatus: status } : x)));
+        this.toasts.success(`Request sent to ${s.name}.`);
+        void this.load();
+      }
+    } catch (e) {
+      this.toasts.error(e);
+    } finally {
+      this.busyId.set(null);
     }
   }
 

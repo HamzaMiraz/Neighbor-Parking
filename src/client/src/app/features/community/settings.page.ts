@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, ApiError } from '../../core/api';
-import { Member } from '../../core/models';
+import { JoinPolicy, Member } from '../../core/models';
 import { Toasts, formatDateTime } from '../../core/ui';
 import { Confirm } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -34,6 +34,14 @@ import { CommunityStore } from './community.store';
                         placeholder="Parking rules, visitor policy, who to contact…"></textarea>
               <span class="hint">{{ description.length }}/500 · visible to anyone who finds the community in search</span>
             </div>
+            <div class="field">
+              <label for="s-policy">Who can join</label>
+              <select id="s-policy" name="joinPolicy" class="select" [(ngModel)]="joinPolicy">
+                <option value="APPROVAL">Approval needed: an admin approves each request</option>
+                <option value="OPEN">Open: anyone who finds it joins instantly</option>
+              </select>
+              <span class="hint">Open suits free public lots. Banned people still can't rejoin.</span>
+            </div>
             <div class="form-actions">
               <button class="btn outline" type="button" (click)="reset()" [disabled]="saving() || !changed()">Reset</button>
               <button class="btn primary" type="submit" [disabled]="saving() || !changed()">
@@ -48,6 +56,7 @@ import { CommunityStore } from './community.store';
             <dl class="kv">
               @if (d.address) { <dt>Address</dt><dd>{{ d.address }}</dd> }
               <dt>Community code</dt><dd class="mono">{{ d.code }}</dd>
+              <dt>Joining</dt><dd>{{ d.joinPolicy === 'OPEN' ? 'Open to everyone' : 'Admin approval' }}</dd>
               <dt>Members</dt><dd>{{ d.memberCount }}</dd>
               <dt>Parking spots</dt><dd>{{ d.totalSpots }}</dd>
               <dt>Created</dt><dd>{{ date(d.createdAt) }}</dd>
@@ -122,6 +131,7 @@ export class SettingsPage {
   protected name = '';
   protected address = '';
   protected description = '';
+  protected joinPolicy: JoinPolicy = 'APPROVAL';
   protected transferTo: Member | null = null;
   protected readonly saving = signal(false);
   protected readonly errors = signal<Record<string, string>>({});
@@ -150,12 +160,13 @@ export class SettingsPage {
     this.name = d?.name ?? '';
     this.address = d?.address ?? '';
     this.description = d?.description ?? '';
+    this.joinPolicy = d?.joinPolicy ?? 'APPROVAL';
     this.errors.set({});
   }
 
   protected changed(): boolean {
     const d = this.store.detail();
-    return !!d && (this.name.trim() !== d.name || this.address.trim() !== (d.address ?? '') || this.description.trim() !== (d.description ?? ''));
+    return !!d && (this.name.trim() !== d.name || this.address.trim() !== (d.address ?? '') || this.description.trim() !== (d.description ?? '') || this.joinPolicy !== d.joinPolicy);
   }
 
   protected date(iso: string): string {
@@ -173,6 +184,7 @@ export class SettingsPage {
         name: this.name.trim(),
         address: this.address.trim() || undefined,
         description: this.description.trim() || undefined,
+        joinPolicy: this.joinPolicy,
       });
       this.store.detail.set(community);
       this.errors.set({});

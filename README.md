@@ -44,7 +44,9 @@ I first wrote this in Go, but that version had too many bugs (two people could e
 ## What it can do
 
 - **Communities:** create one for your colony or office. Others find it by name or invite code and ask to join. The owner or an admin approves them.
-- **Parking map:** check in and check out with one tap. "Suggest a spot" picks the free spot closest to the entrance. You can search for a spot number or a driver's name.
+- **Open communities:** for places like a free public lot, the owner can make the community open. Anyone who finds it joins straight away, no approval needed.
+- **Find a community:** the page shows up to 10 random communities, open ones and ones that need approval, so there's always something to look at. A few sample communities with made-up residents are created on first start, so the app never looks empty.
+- **Parking map:** taken spots show an icon for the kind of vehicle parked there (car, SUV, microbus, motorcycle, bicycle, CNG or pickup). Check in and check out with one tap. "Suggest a spot" picks the free spot closest to the entrance. You can search for a spot number or a driver's name.
 - **Layout designer:** choose a grid size or type your own. Brush or box-fill spots, roads, gates, walls and pillars. Rename and drag spots around, with undo and redo. Spots that someone is parked in are locked, so the map can't change under them.
 - **Roles:** owner, admin and member. Admins can approve, remove or ban people, park a car for someone, or clear a spot.
 - **Privacy:** members only see a neighbor's name and car. Phone numbers, emails and plate numbers are visible only to admins.

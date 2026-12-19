@@ -9,6 +9,7 @@ public sealed class User
     public string PasswordHash { get; set; } = "";
     public string Phone { get; set; } = "";
     public string VehicleName { get; set; } = "";
+    public VehicleType VehicleType { get; set; } = VehicleType.Car;
     public string LicensePlate { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -49,6 +50,10 @@ public sealed class Community
     public long MapVersion { get; set; } = 1;
 
     public CommunityStatus Status { get; set; } = CommunityStatus.Active;
+    public JoinPolicy JoinPolicy { get; set; } = JoinPolicy.Approval;
+
+    /// <summary>Sample data created for visitors to explore (see ShowcaseSeeder); shown with a "Sample" badge.</summary>
+    public bool IsSample { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? ArchivedAt { get; set; }
@@ -98,6 +103,7 @@ public sealed class Occupancy
     public User User { get; set; } = null!;
     public string SlotNameSnapshot { get; set; } = "";
     public string VehicleNameSnapshot { get; set; } = "";
+    public VehicleType VehicleTypeSnapshot { get; set; } = VehicleType.Car;
     public string LicensePlateSnapshot { get; set; } = "";
     public CheckInType CheckInType { get; set; }
     public DateTime CheckedInAt { get; set; }
@@ -135,6 +141,7 @@ public static class AuditActions
     public const string JoinRequested = "JOIN_REQUESTED";
     public const string JoinRequestCancelled = "JOIN_REQUEST_CANCELLED";
     public const string JoinApproved = "JOIN_APPROVED";
+    public const string JoinedOpenCommunity = "JOINED_OPEN_COMMUNITY";
     public const string JoinRejected = "JOIN_REJECTED";
     public const string MemberLeft = "MEMBER_LEFT";
     public const string MemberRemoved = "MEMBER_REMOVED";

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   AuditEntry, CommunityDetail, Dashboard, JoinRequest, LayoutCellInput, LayoutSaveResult, Member, MembershipStatus,
-  MyRequest, Occupancy, Paged, ParkingMap, Role, SearchResult, SessionInfo, SlotDetail, SlotStatus, User,
+  JoinPolicy, MyRequest, Occupancy, Paged, ParkingMap, Role, SearchResult, SessionInfo, SlotDetail, SlotStatus, User,
 } from './models';
 
 /** A normalized API failure: HTTP status, stable machine code, friendly message and optional field errors. */
@@ -72,7 +72,7 @@ export class Api {
   register = (body: Partial<User> & { password: string }) => this.post<{ user: User }>('/auth/register', body);
   logout = () => this.post<void>('/auth/logout');
   refresh = () => this.post<{ user: User; expiresAt: string }>('/auth/refresh');
-  updateProfile = (body: Pick<User, 'fullName' | 'phone' | 'vehicleName' | 'licensePlate'>) => this.patch<{ user: User }>('/me', body);
+  updateProfile = (body: Pick<User, 'fullName' | 'phone' | 'vehicleName' | 'licensePlate' | 'vehicleType'>) => this.patch<{ user: User }>('/me', body);
   changePassword = (currentPassword: string, newPassword: string, signOutOtherSessions: boolean) =>
     this.post<void>('/me/password', { currentPassword, newPassword, signOutOtherSessions });
   sessions = () => this.get<{ sessions: SessionInfo[] }>('/me/sessions');
@@ -83,12 +83,13 @@ export class Api {
   dashboard = () => this.get<Dashboard>('/dashboard');
   myRequests = () => this.get<{ requests: MyRequest[] }>('/memberships/requests/mine');
   search = (q: string) => this.get<{ results: SearchResult[] }>('/communities/search', { q });
+  discover = () => this.get<{ results: SearchResult[] }>('/communities/discover');
 
   // ----- Communities -----
-  createCommunity = (body: { name: string; description?: string; address?: string; gridRows: number; gridCols: number }) =>
+  createCommunity = (body: { name: string; description?: string; address?: string; gridRows: number; gridCols: number; joinPolicy?: JoinPolicy }) =>
     this.post<{ community: CommunityDetail }>('/communities', body);
   community = (id: string) => this.get<{ community: CommunityDetail }>(`/communities/${id}`);
-  updateCommunity = (id: string, body: { name: string; description?: string; address?: string }) =>
+  updateCommunity = (id: string, body: { name: string; description?: string; address?: string; joinPolicy?: JoinPolicy }) =>
     this.patch<{ community: CommunityDetail }>(`/communities/${id}`, body);
   archiveCommunity = (id: string, confirmName: string) => this.post<void>(`/communities/${id}/archive`, { confirmName });
 

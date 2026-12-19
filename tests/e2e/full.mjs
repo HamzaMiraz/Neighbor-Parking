@@ -482,7 +482,7 @@ await section('Two admins edit the layout: conflict is detected', async () => {
 
 await section('Profile: edit vehicle, wrong password error, change password, theme, sessions', async () => {
   await founder.goto(`${BASE}/profile`);
-  await founder.getByLabel('Vehicle').fill('Honda Civic Hybrid');
+  await founder.getByLabel('Vehicle model').fill('Honda Civic Hybrid');
   await founder.getByRole('button', { name: 'Save profile' }).click();
   await toast(founder, /Profile saved/);
   await founder.getByLabel('Current password').fill('WrongPass111');

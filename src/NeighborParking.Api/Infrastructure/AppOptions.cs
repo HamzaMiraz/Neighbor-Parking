@@ -43,4 +43,10 @@ public sealed class DatabaseOptions
 
     /// <summary>Create demo data on startup if the database is empty. Development only.</summary>
     public bool SeedDemoData { get; set; }
+
+    /// <summary>
+    /// Create about ten sample communities (open and approval-only, with parked cars) so new visitors
+    /// have something to explore, and keep them lively while someone is watching. Safe in production.
+    /// </summary>
+    public bool SeedShowcase { get; set; }
 }

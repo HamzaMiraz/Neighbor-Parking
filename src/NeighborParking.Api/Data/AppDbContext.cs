@@ -25,13 +25,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         builder.Properties<SlotStatus>().HaveConversion<EnumTextConverter<SlotStatus>>().HaveMaxLength(16);
         builder.Properties<CheckInType>().HaveConversion<EnumTextConverter<CheckInType>>().HaveMaxLength(24);
         builder.Properties<CheckoutType>().HaveConversion<EnumTextConverter<CheckoutType>>().HaveMaxLength(24);
+        builder.Properties<VehicleType>().HaveConversion<EnumTextConverter<VehicleType>>().HaveMaxLength(16);
+        builder.Properties<JoinPolicy>().HaveConversion<EnumTextConverter<JoinPolicy>>().HaveMaxLength(16);
     }
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>(e =>
         {
-            e.ToTable("users");
+            e.ToTable("users", t => t.HasCheckConstraint("ck_users_vehicle_type", InList("vehicle_type", EnumText<VehicleType>.AllText)));
             e.Property(x => x.FullName).HasMaxLength(120);
             e.Property(x => x.Email).HasMaxLength(254);
             e.Property(x => x.NormalizedEmail).HasMaxLength(254);
@@ -62,6 +64,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 t.HasCheckConstraint("ck_communities_grid_cols", "grid_cols BETWEEN 1 AND 50");
                 t.HasCheckConstraint("ck_communities_layout_version", "layout_version >= 1");
                 t.HasCheckConstraint("ck_communities_status", InList("status", EnumText<CommunityStatus>.AllText));
+                t.HasCheckConstraint("ck_communities_join_policy", InList("join_policy", EnumText<JoinPolicy>.AllText));
             });
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.Code).HasMaxLength(12);
@@ -125,6 +128,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.ToTable("occupancies", t =>
             {
                 t.HasCheckConstraint("ck_occupancies_check_in_type", InList("check_in_type", EnumText<CheckInType>.AllText));
+                t.HasCheckConstraint("ck_occupancies_vehicle_type", InList("vehicle_type_snapshot", EnumText<VehicleType>.AllText));
                 t.HasCheckConstraint("ck_occupancies_checkout_type",
                     "checkout_type IS NULL OR " + InList("checkout_type", EnumText<CheckoutType>.AllText));
                 t.HasCheckConstraint("ck_occupancies_checkout_fields",
