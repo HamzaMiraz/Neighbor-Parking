@@ -18,28 +18,17 @@ I first wrote this in Go, but that version had too many bugs (two people could e
 
 ## Screenshots
 
-**Live parking map:** green spots are free, red ones are taken. Gates, roads and pillars are drawn too, so the map looks like the real place.
+**Live parking map:** green spots are free. Taken spots show what's parked there: car, motorcycle, bicycle, CNG and so on.
 
 ![Live parking map](docs/screenshots/live-map.png)
 
-**Grid designer:** the admin draws the layout here. You can pick any grid size (up to 50 × 50), start from a template, and add or remove rows and columns later.
+**Find a community:** open ones let you in straight away, others need an admin's approval.
+
+![Find a community](docs/screenshots/find-community.png)
+
+**Grid designer:** the admin draws the layout once: spots, roads, gates and pillars, any size up to 50 × 50.
 
 ![Grid designer](docs/screenshots/layout-designer.png)
-
-**Dashboard:** all your communities in one place, and where you're parked right now.
-
-![Dashboard](docs/screenshots/dashboard.png)
-
-<table>
-  <tr>
-    <td width="68%"><b>Dark mode</b><br><img src="docs/screenshots/live-map-dark.png" alt="Live map in dark mode"></td>
-    <td width="32%"><b>On a phone</b><br><img src="docs/screenshots/mobile-map.png" alt="Live map on a phone"></td>
-  </tr>
-</table>
-
-**Activity log:** who parked where and when, plus a record of every admin action.
-
-![Activity log](docs/screenshots/activity.png)
 
 ## What it can do
 
@@ -102,7 +91,7 @@ bash scripts/e2e.sh      # full walkthrough in a real Chrome browser, 18 scenari
 
 The backend tests use a real PostgreSQL in a temporary container. Some of them have 25 people race for the same spot at the same moment, to make sure only one of them gets it. The browser test clicks through the whole app like a person would, including the phone layout. Both use their own throwaway database, so your data is safe.
 
-To refresh the screenshots in this README, run `node tests/e2e/screenshots.mjs` against a server with demo data.
+To refresh the screenshots in this README, start `bash scripts/e2e-server.sh` on a fresh database and run `node tests/e2e/screenshots.mjs` from `tests/e2e`.
 
 ## Putting it online
 

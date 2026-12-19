@@ -1,11 +1,12 @@
-// Takes the screenshots shown in the README, using the local demo data.
-// Usage: node screenshots.mjs [baseUrl=http://localhost:5080] [outDir=../../docs/screenshots]
-// Use a freshly seeded database so only the demo communities appear (e.g. the e2e server on :5090).
+// Takes the three screenshots shown in the README.
+// Usage: node screenshots.mjs [baseUrl=http://localhost:5090] [outDir=../../docs/screenshots]
+// Use a freshly seeded database (demo + sample communities), e.g. the e2e server on :5090.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 
-const BASE = process.argv[2] ?? 'http://localhost:5080';
+const BASE = process.argv[2] ?? 'http://localhost:5090';
 const OUT = process.argv[3] ?? '../../docs/screenshots';
+const MAP_COMMUNITY = 'Banani Lake View Apartments';
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
   : '/usr/bin/google-chrome');
@@ -13,66 +14,51 @@ mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const settle = page => page.waitForTimeout(900); // let fonts, fades and live data finish
+// Toasts and the "Sample" tag are noise in a README picture.
+const tidy = page => page.addStyleTag({ content: '.toast, .toasts, [class*=toast] { display: none !important; } .badge.warn { display: none !important; }' });
 
-async function open(theme, viewport) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1.5, colorScheme: theme });
-  await ctx.addInitScript(t => localStorage.setItem('np-theme', t), theme);
-  return ctx.newPage();
-}
-async function signIn(page, email) {
+async function signIn(email) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1.5, colorScheme: 'light' });
+  await ctx.addInitScript(() => localStorage.setItem('np-theme', 'light'));
+  const page = await ctx.newPage();
   await page.goto(`${BASE}/login`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('DemoPass123!');
   await page.getByRole('button', { name: /sign in/i }).click();
   await page.waitForURL(u => !u.pathname.startsWith('/login'));
-  await page.goto(`${BASE}/`); // fresh load: no "Welcome back" toast in the shots
+  return page;
 }
 
 try {
-  // Sign-in page (signed out)
-  const anon = await open('light', { width: 1440, height: 1180 });
-  await anon.goto(`${BASE}/login`);
-  await settle(anon);
-  await anon.screenshot({ path: `${OUT}/sign-in.png` });
+  const member = await signIn('member@demo.local');
 
-  // Owner: dashboard, live map, designer, activity
-  const owner = await open('light', { width: 1440, height: 1180 });
-  await signIn(owner, 'owner@demo.local');
-  await owner.getByText('Lakeview Residency').first().waitFor();
-  await settle(owner);
-  await owner.screenshot({ path: `${OUT}/dashboard.png` });
+  // 1. Find a community: random open and approval-only communities
+  await member.goto(`${BASE}/discover`);
+  await member.locator('.result').nth(4).waitFor();
+  await tidy(member);
+  await member.evaluate(() => document.activeElement?.blur());
+  await settle(member);
+  await member.screenshot({ path: `${OUT}/find-community.png` });
 
+  // 2. Live map of a busy community, with one taken spot selected
+  await member.getByLabel('Community name or code').fill(MAP_COMMUNITY);
+  await member.locator('.result', { hasText: MAP_COMMUNITY }).getByRole('button', { name: /Join now/ }).click();
+  await member.waitForURL(/\/map$/);
+  await member.locator('.pgrid .pcell.s-OCCUPIED').first().waitFor();
+  await tidy(member);
+  await member.locator('.pgrid .pcell.s-OCCUPIED').nth(2).click();
+  await settle(member);
+  await member.screenshot({ path: `${OUT}/live-map.png` });
+
+  // 3. Layout designer (owner of the demo community)
+  const owner = await signIn('owner@demo.local');
   await owner.getByRole('link', { name: /Lakeview Residency/ }).first().click();
   await owner.waitForURL(/\/map$/);
-  await owner.locator('.pgrid .pcell').first().waitFor();
-  await settle(owner);
-  await owner.screenshot({ path: `${OUT}/live-map.png` });
-  const community = owner.url().replace(/\/map$/, '');
-
-  await owner.goto(`${community}/designer`);
-  await owner.locator('.pgrid, .dgrid, [class*=grid]').first().waitFor();
+  await owner.goto(owner.url().replace(/\/map$/, '/designer'));
+  await owner.locator('.pgrid').first().waitFor();
+  await tidy(owner);
   await settle(owner);
   await owner.screenshot({ path: `${OUT}/layout-designer.png` });
-
-  await owner.goto(`${community}/activity`);
-  await settle(owner);
-  await owner.screenshot({ path: `${OUT}/activity.png` });
-
-  // Dark theme map
-  const dark = await open('dark', { width: 1440, height: 1180 });
-  await signIn(dark, 'member@demo.local');
-  await dark.goto(`${community}/map`);
-  await dark.locator('.pgrid .pcell').first().waitFor();
-  await settle(dark);
-  await dark.screenshot({ path: `${OUT}/live-map-dark.png` });
-
-  // Phone
-  const phone = await open('light', { width: 390, height: 844 });
-  await signIn(phone, 'member@demo.local');
-  await phone.goto(`${community}/map`);
-  await phone.locator('.pgrid .pcell').first().waitFor();
-  await settle(phone);
-  await phone.screenshot({ path: `${OUT}/mobile-map.png` });
 
   console.log('Saved screenshots to', OUT);
 } finally {
